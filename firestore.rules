@@ -1,0 +1,484 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9._-]+$');
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function caregiverLinkPath(childId) {
+      return /databases/$(database)/documents/caregiverLinks/$(request.auth.uid + '_' + childId);
+    }
+
+    function isCaregiverFor(childId) {
+      return isAuthenticated()
+        && isValidId(childId)
+        && exists(caregiverLinkPath(childId))
+        && get(caregiverLinkPath(childId)).data.revoked == false
+        && get(caregiverLinkPath(childId)).data.parentUid == request.auth.uid
+        && get(caregiverLinkPath(childId)).data.childId == childId;
+    }
+
+    function isTeacherOfData(data) {
+      return isAuthenticated() && data.teacherUid == request.auth.uid;
+    }
+
+    function pairingCodeDocMatches(data) {
+      let codeDoc = get(/databases/$(database)/documents/pairingCodes/$(data.pairingCode));
+      return codeDoc.data.revoked == false
+        && codeDoc.data.expiresAt > request.time
+        && codeDoc.data.childId == data.childId
+        && codeDoc.data.teacherUid == data.teacherUid;
+    }
+
+    function isPairingCodeValidForLink(data) {
+      return exists(/databases/$(database)/documents/pairingCodes/$(data.pairingCode))
+        && pairingCodeDocMatches(data);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.role in ['teacher', 'parent']
+        && isOptionalString(data.get('email', null), 200)
+        && isOptionalString(data.get('displayName', null), 120)
+        && data.createdAt is timestamp
+        && (data.get('updatedAt', null) == null || data.updatedAt is timestamp);
+    }
+
+    function isValidChildDoc(data, childId) {
+      return data.keys().hasAll(['id', 'teacherUid', 'nickname', 'ageGroup', 'archived', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'teacherUid', 'nickname', 'avatarIcon', 'ageGroup',
+          'className', 'groupName', 'preferredLevel', 'autoAdaptLevel',
+          'teacherNoteForFamily', 'archived', 'stars',
+          'completedActivityIds', 'badges', 'garden', 'createdAt', 'updatedAt'
+        ])
+        && data.id == childId
+        && isValidId(data.teacherUid)
+        && isNonEmptyString(data.nickname, 80)
+        && isOptionalString(data.get('avatarIcon', null), 40)
+        && data.ageGroup in ['3-4', '4-5', '5-6']
+        && isOptionalString(data.get('className', null), 80)
+        && isOptionalString(data.get('groupName', null), 80)
+        && isOptionalString(data.get('preferredLevel', null), 30)
+        && (data.get('autoAdaptLevel', true) is bool)
+        && isOptionalString(data.get('teacherNoteForFamily', null), 1500)
+        && data.archived is bool
+        && (data.get('stars', 0) is int && data.get('stars', 0) >= 0 && data.get('stars', 0) <= 100000)
+        && (data.get('completedActivityIds', []) is list && data.get('completedActivityIds', []).size() <= 1000)
+        && (data.get('badges', []) is list && data.get('badges', []).size() <= 200)
+        && (data.get('garden', []) is list && data.get('garden', []).size() <= 300)
+        && data.createdAt is timestamp
+        && (data.get('updatedAt', null) == null || data.updatedAt is timestamp);
+    }
+
+    function isValidPairingCode(data, code) {
+      return data.keys().hasAll(['code', 'childId', 'teacherUid', 'revoked', 'expiresAt', 'createdAt'])
+        && data.keys().hasOnly([
+          'code', 'childId', 'childNickname', 'childAvatar', 'ageGroup',
+          'className', 'teacherUid', 'teacherName', 'revoked', 'expiresAt', 'createdAt'
+        ])
+        && data.code == code
+        && code.size() >= 6 && code.size() <= 24 && code.matches('^[A-Z0-9]+$')
+        && isValidId(data.childId)
+        && isValidId(data.teacherUid)
+        && isOptionalString(data.get('childNickname', null), 80)
+        && isOptionalString(data.get('childAvatar', null), 40)
+        && isOptionalString(data.get('ageGroup', null), 10)
+        && isOptionalString(data.get('className', null), 80)
+        && isOptionalString(data.get('teacherName', null), 120)
+        && data.revoked is bool
+        && data.expiresAt is timestamp
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCaregiverLink(data, linkId) {
+      return data.keys().hasAll(['id', 'parentUid', 'childId', 'teacherUid', 'pairingCode', 'revoked', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'parentUid', 'parentName', 'parentEmail', 'childId',
+          'teacherUid', 'pairingCode', 'relationship', 'revoked', 'createdAt'
+        ])
+        && data.id == linkId
+        && linkId == data.parentUid + '_' + data.childId
+        && isValidId(data.parentUid)
+        && isValidId(data.childId)
+        && isValidId(data.teacherUid)
+        && isNonEmptyString(data.pairingCode, 24)
+        && isOptionalString(data.get('parentName', null), 120)
+        && isOptionalString(data.get('parentEmail', null), 200)
+        && isOptionalString(data.get('relationship', null), 60)
+        && data.revoked is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMaterial(data, materialId) {
+      return data.keys().hasAll(['id', 'teacherUid', 'title', 'worldId', 'activityDataJson', 'createdAt'])
+        && data.keys().hasOnly(['id', 'teacherUid', 'title', 'worldId', 'ageGroup', 'activityDataJson', 'createdAt', 'updatedAt'])
+        && data.id == materialId
+        && isValidId(data.teacherUid)
+        && isNonEmptyString(data.title, 160)
+        && isNonEmptyString(data.worldId, 60)
+        && isOptionalString(data.get('ageGroup', null), 10)
+        && isNonEmptyString(data.activityDataJson, 120000)
+        && data.createdAt is timestamp
+        && (data.get('updatedAt', null) == null || data.updatedAt is timestamp);
+    }
+
+    function isValidAssignment(data, assignmentId) {
+      return data.keys().hasAll(['id', 'teacherUid', 'childId', 'activityId', 'activityTitle', 'worldId', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'batchId', 'teacherUid', 'childId', 'targetScope', 'groupName',
+          'activityId', 'activityTitle', 'worldId', 'topic', 'teacherNote',
+          'startDate', 'recommendedWindow', 'orderIndex', 'status',
+          'customActivityJson', 'createdAt', 'updatedAt'
+        ])
+        && data.id == assignmentId
+        && isValidId(data.teacherUid)
+        && isValidId(data.childId)
+        && isNonEmptyString(data.activityId, 120)
+        && isNonEmptyString(data.activityTitle, 200)
+        && isNonEmptyString(data.worldId, 60)
+        && data.status in ['chua_kham_pha', 'dang_kham_pha', 'da_kham_pha']
+        && isOptionalString(data.get('batchId', null), 120)
+        && isOptionalString(data.get('targetScope', null), 20)
+        && isOptionalString(data.get('groupName', null), 80)
+        && isOptionalString(data.get('topic', null), 120)
+        && isOptionalString(data.get('teacherNote', null), 1000)
+        && isOptionalString(data.get('startDate', null), 40)
+        && isOptionalString(data.get('recommendedWindow', null), 80)
+        && isOptionalString(data.get('customActivityJson', null), 120000)
+        && (data.get('orderIndex', 0) is int && data.get('orderIndex', 0) >= 0 && data.get('orderIndex', 0) <= 500)
+        && data.createdAt is timestamp
+        && (data.get('updatedAt', null) == null || data.updatedAt is timestamp);
+    }
+
+    function isValidSession(data, sessionId) {
+      return data.keys().hasAll(['id', 'teacherUid', 'childId', 'activityId', 'worldId', 'source', 'status', 'startedAt'])
+        && data.keys().hasOnly([
+          'id', 'teacherUid', 'childId', 'assignmentId', 'activityId', 'activityTitle',
+          'worldId', 'domain', 'source', 'status', 'attempts', 'hintsUsed',
+          'independenceLevel', 'durationSec', 'events', 'startedAt', 'completedAt', 'updatedAt'
+        ])
+        && data.id == sessionId
+        && isValidId(data.teacherUid)
+        && isValidId(data.childId)
+        && isNonEmptyString(data.activityId, 120)
+        && isOptionalString(data.get('activityTitle', null), 200)
+        && isNonEmptyString(data.worldId, 60)
+        && isOptionalString(data.get('domain', null), 80)
+        && isOptionalString(data.get('assignmentId', null), 120)
+        && data.source in ['assigned', 'self_selected']
+        && data.status in ['in_progress', 'completed', 'paused']
+        && (data.get('attempts', 0) is int && data.get('attempts', 0) >= 0 && data.get('attempts', 0) <= 500)
+        && (data.get('hintsUsed', 0) is int && data.get('hintsUsed', 0) >= 0 && data.get('hintsUsed', 0) <= 500)
+        && (data.get('durationSec', 0) is int && data.get('durationSec', 0) >= 0 && data.get('durationSec', 0) <= 14400)
+        && (data.get('independenceLevel', 'dang_tien_bo') in ['can_ho_tro', 'dang_tien_bo', 'tu_thuc_hien'])
+        && (data.get('events', []) is list && data.get('events', []).size() <= 60)
+        && data.startedAt is timestamp
+        && (data.get('completedAt', null) == null || data.completedAt is timestamp)
+        && (data.get('updatedAt', null) == null || data.updatedAt is timestamp);
+    }
+
+    function isValidObservation(data, obsId) {
+      return data.keys().hasAll(['id', 'teacherUid', 'childId', 'level', 'domain', 'sharedWithFamily', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'teacherUid', 'childId', 'date', 'level', 'domain', 'context',
+          'strengths', 'practiceAreas', 'interestNote', 'cooperationNote',
+          'persistenceNote', 'nextSuggestion', 'artworkId', 'sharedWithFamily',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == obsId
+        && isValidId(data.teacherUid)
+        && isValidId(data.childId)
+        && data.level in ['can_ho_tro', 'dang_tien_bo', 'tu_thuc_hien']
+        && isNonEmptyString(data.domain, 100)
+        && isOptionalString(data.get('date', null), 40)
+        && isOptionalString(data.get('context', null), 40)
+        && isOptionalString(data.get('strengths', null), 1500)
+        && isOptionalString(data.get('practiceAreas', null), 1500)
+        && isOptionalString(data.get('interestNote', null), 800)
+        && isOptionalString(data.get('cooperationNote', null), 800)
+        && isOptionalString(data.get('persistenceNote', null), 800)
+        && isOptionalString(data.get('nextSuggestion', null), 1000)
+        && isOptionalString(data.get('artworkId', null), 120)
+        && data.sharedWithFamily is bool
+        && data.createdAt is timestamp
+        && (data.get('updatedAt', null) == null || data.updatedAt is timestamp);
+    }
+
+    function isValidMessage(data, msgId) {
+      return data.keys().hasAll(['id', 'teacherUid', 'childId', 'senderRole', 'senderUid', 'content', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'teacherUid', 'childId', 'senderRole', 'senderUid', 'senderName',
+          'category', 'content', 'relatedActivityId', 'readByRecipient', 'createdAt'
+        ])
+        && data.id == msgId
+        && isValidId(data.teacherUid)
+        && isValidId(data.childId)
+        && data.senderRole in ['teacher', 'family']
+        && data.senderUid == request.auth.uid
+        && isOptionalString(data.get('senderName', null), 120)
+        && isOptionalString(data.get('category', null), 80)
+        && isNonEmptyString(data.content, 2000)
+        && isOptionalString(data.get('relatedActivityId', null), 120)
+        && (data.get('readByRecipient', false) is bool)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFamilyLog(data, logId) {
+      return data.keys().hasAll(['id', 'teacherUid', 'childId', 'parentUid', 'activityTitle', 'completedAtHome', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'teacherUid', 'childId', 'parentUid', 'parentName',
+          'activityTitle', 'worldId', 'completedAtHome', 'reflectionNote', 'createdAt'
+        ])
+        && data.id == logId
+        && isValidId(data.teacherUid)
+        && isValidId(data.childId)
+        && isValidId(data.parentUid)
+        && isOptionalString(data.get('parentName', null), 120)
+        && isNonEmptyString(data.activityTitle, 200)
+        && isOptionalString(data.get('worldId', null), 60)
+        && data.completedAtHome is bool
+        && isOptionalString(data.get('reflectionNote', null), 1500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidArtwork(data, artworkId) {
+      return data.keys().hasAll(['id', 'teacherUid', 'childId', 'title', 'dataUrl', 'sharedWithFamily', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'teacherUid', 'childId', 'title', 'activityId',
+          'dataUrl', 'sharedWithFamily', 'createdAt'
+        ])
+        && data.id == artworkId
+        && isValidId(data.teacherUid)
+        && isValidId(data.childId)
+        && isNonEmptyString(data.title, 160)
+        && isOptionalString(data.get('activityId', null), 120)
+        && isNonEmptyString(data.dataUrl, 450000)
+        && data.sharedWithFamily is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBrandConfig(data, teacherUid) {
+      return data.keys().hasAll(['teacherUid', 'configJson', 'updatedAt'])
+        && data.keys().hasOnly(['teacherUid', 'configJson', 'updatedAt'])
+        && data.teacherUid == teacherUid
+        && isNonEmptyString(data.configJson, 350000)
+        && data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    match /children/{childId} {
+      allow get: if isTeacherOfData(resource.data) || isCaregiverFor(childId);
+      allow list: if isTeacherOfData(resource.data);
+      allow create: if isTeacherOfData(request.resource.data)
+        && isValidId(childId)
+        && isValidChildDoc(request.resource.data, childId);
+      allow update: if isValidChildDoc(request.resource.data, childId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          isTeacherOfData(resource.data)
+          || (
+            isCaregiverFor(childId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'stars', 'completedActivityIds', 'badges', 'garden', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isTeacherOfData(resource.data);
+    }
+
+    match /pairingCodes/{code} {
+      allow get: if isAuthenticated();
+      allow list: if isTeacherOfData(resource.data);
+      allow create: if isTeacherOfData(request.resource.data)
+        && isValidPairingCode(request.resource.data, code);
+      allow update: if isTeacherOfData(resource.data)
+        && isValidPairingCode(request.resource.data, code)
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.childId == resource.data.childId
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isTeacherOfData(resource.data);
+    }
+
+    match /caregiverLinks/{linkId} {
+      allow get: if isTeacherOfData(resource.data)
+        || (isAuthenticated() && resource.data.parentUid == request.auth.uid);
+      allow list: if isTeacherOfData(resource.data)
+        || (isAuthenticated() && resource.data.parentUid == request.auth.uid);
+      allow create: if isAuthenticated()
+        && isValidCaregiverLink(request.resource.data, linkId)
+        && request.resource.data.parentUid == request.auth.uid
+        && request.resource.data.revoked == false
+        && isPairingCodeValidForLink(request.resource.data);
+      allow update: if isTeacherOfData(resource.data)
+        && isValidCaregiverLink(request.resource.data, linkId)
+        && request.resource.data.parentUid == resource.data.parentUid
+        && request.resource.data.childId == resource.data.childId
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isTeacherOfData(resource.data)
+        || (isAuthenticated() && resource.data.parentUid == request.auth.uid);
+    }
+
+    match /materials/{materialId} {
+      allow get: if isAuthenticated();
+      allow list: if isTeacherOfData(resource.data);
+      allow create: if isTeacherOfData(request.resource.data)
+        && isValidId(materialId)
+        && isValidMaterial(request.resource.data, materialId);
+      allow update: if isTeacherOfData(resource.data)
+        && isValidMaterial(request.resource.data, materialId)
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isTeacherOfData(resource.data);
+    }
+
+    match /assignments/{assignmentId} {
+      allow get, list: if isTeacherOfData(resource.data) || isCaregiverFor(resource.data.childId);
+      allow create: if isTeacherOfData(request.resource.data)
+        && isValidId(assignmentId)
+        && isValidAssignment(request.resource.data, assignmentId);
+      allow update: if isValidAssignment(request.resource.data, assignmentId)
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.childId == resource.data.childId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          isTeacherOfData(resource.data)
+          || (
+            isCaregiverFor(resource.data.childId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isTeacherOfData(resource.data);
+    }
+
+    match /sessions/{sessionId} {
+      allow get, list: if isTeacherOfData(resource.data) || isCaregiverFor(resource.data.childId);
+      allow create: if isValidId(sessionId)
+        && isValidSession(request.resource.data, sessionId)
+        && (isTeacherOfData(request.resource.data) || isCaregiverFor(request.resource.data.childId));
+      allow update: if isValidSession(request.resource.data, sessionId)
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.childId == resource.data.childId
+        && request.resource.data.startedAt == resource.data.startedAt
+        && (isTeacherOfData(resource.data) || isCaregiverFor(resource.data.childId));
+      allow delete: if isTeacherOfData(resource.data);
+    }
+
+    match /observations/{observationId} {
+      allow get, list: if isTeacherOfData(resource.data)
+        || (isCaregiverFor(resource.data.childId) && resource.data.sharedWithFamily == true);
+      allow create: if isTeacherOfData(request.resource.data)
+        && isValidId(observationId)
+        && isValidObservation(request.resource.data, observationId);
+      allow update: if isTeacherOfData(resource.data)
+        && isValidObservation(request.resource.data, observationId)
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.childId == resource.data.childId
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isTeacherOfData(resource.data);
+    }
+
+    match /messages/{messageId} {
+      allow get, list: if isTeacherOfData(resource.data) || isCaregiverFor(resource.data.childId);
+      allow create: if isValidId(messageId)
+        && isValidMessage(request.resource.data, messageId)
+        && (
+          (isTeacherOfData(request.resource.data) && request.resource.data.senderRole == 'teacher')
+          || (isCaregiverFor(request.resource.data.childId) && request.resource.data.senderRole == 'family')
+        );
+      allow update: if (isTeacherOfData(resource.data) || isCaregiverFor(resource.data.childId))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readByRecipient'])
+        && request.resource.data.readByRecipient is bool;
+      allow delete: if isTeacherOfData(resource.data);
+    }
+
+    match /familyLogs/{logId} {
+      allow get, list: if isTeacherOfData(resource.data) || isCaregiverFor(resource.data.childId);
+      allow create: if isValidId(logId)
+        && isValidFamilyLog(request.resource.data, logId)
+        && isCaregiverFor(request.resource.data.childId)
+        && request.resource.data.parentUid == request.auth.uid;
+      allow update: if isCaregiverFor(resource.data.childId)
+        && resource.data.parentUid == request.auth.uid
+        && isValidFamilyLog(request.resource.data, logId)
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.childId == resource.data.childId
+        && request.resource.data.parentUid == resource.data.parentUid
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isTeacherOfData(resource.data)
+        || (isCaregiverFor(resource.data.childId) && resource.data.parentUid == request.auth.uid);
+    }
+
+    match /artworks/{artworkId} {
+      allow get, list: if isTeacherOfData(resource.data)
+        || (isCaregiverFor(resource.data.childId) && resource.data.sharedWithFamily == true);
+      allow create: if isValidId(artworkId)
+        && isValidArtwork(request.resource.data, artworkId)
+        && (isTeacherOfData(request.resource.data) || isCaregiverFor(request.resource.data.childId));
+      allow update: if isTeacherOfData(resource.data)
+        && isValidArtwork(request.resource.data, artworkId)
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.childId == resource.data.childId
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isTeacherOfData(resource.data);
+    }
+
+    match /brandConfigs/{teacherUid} {
+      allow get: if isOwner(teacherUid);
+      allow list: if false;
+      allow create, update: if isOwner(teacherUid) && isValidBrandConfig(request.resource.data, teacherUid);
+      allow delete: if isOwner(teacherUid);
+    }
+
+    match /test/connection {
+      allow get: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

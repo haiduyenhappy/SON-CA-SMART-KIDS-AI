@@ -4,80 +4,130 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Accessibility,
-  BookOpen,
-  Compass,
-  Flower2,
-  HeartHandshake,
-  Info,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
+import type { User } from 'firebase/auth';
 import type {
+  ActiveSpace,
   ActivityItem,
-  ActivityPlaylist,
+  ActivitySessionEvent,
+  ActivitySessionRecord,
   AgeGroup,
   AppState,
+  AssignedActivity,
   BrandProfile,
-  DifficultyLevel,
+  ChildProfile,
+  ChildSessionMode,
+  FamilyMessageCategory,
+  FamilyMessageRecord,
   GardenRewardKind,
+  PairingCodeRecord,
   TeacherObservation,
   WorldId,
 } from './types/app';
 import { BUILT_IN_ACTIVITIES } from './data';
 import { DEFAULT_BRAND_PROFILE } from './config/brand';
 import {
+  computeAssessmentLevel,
   computeSupportLevel,
   createCleanEmptyState,
+  generateSecurePairingCode,
   loadAppState,
   pickNextGardenReward,
   saveAppState,
 } from './utils/storage';
 import { speakText, stopSpeaking, type SpeechTone } from './utils/audio';
+import { signInWithGoogle, signOutUser, subscribeAuth, testConnection } from './firebase';
+import {
+  deleteChildFromCloud,
+  ensureUserProfile,
+  fetchCaregiverLinkedData,
+  flushPendingMutations,
+  getPendingQueueCount,
+  redeemPairingCodeOnline,
+  subscribeTeacherCloudData,
+  syncArtworkToCloud,
+  syncAssignmentToCloud,
+  syncBrandToCloud,
+  syncChildToCloud,
+  syncCustomMaterialToCloud,
+  syncFamilyLogToCloud,
+  syncMessageToCloud,
+  syncObservationToCloud,
+  syncPairingCodeToCloud,
+  syncSessionToCloud,
+  updateAssignmentStatusCloud,
+} from './services/ecosystemSync';
+import { FirebaseErrorBoundary } from './components/FirebaseErrorBoundary';
 import { AmbientBackdrop } from './components/AmbientBackdrop';
-import { AdultGateModal } from './components/AdultGateModal';
 import { InclusiveDrawer } from './components/InclusiveDrawer';
 import { ScreenTimeBanner } from './components/ScreenTimeBanner';
-import { SonCaLogo } from './components/SonCaLogo';
 import { WelcomeScreen } from './components/WelcomeScreen';
+import { SpaceAccessGate } from './components/SpaceAccessGate';
 import { ActivityPlayer } from './components/games/ActivityPlayer';
-import { HomeView } from './views/HomeView';
-import { WorldsHubView } from './views/WorldsHubView';
-import { GrowthGardenView } from './views/GrowthGardenView';
+import { ChildSpaceView } from './views/ChildSpaceView';
 import { TeacherCornerView } from './views/TeacherCornerView';
 import { FamilyCornerView } from './views/FamilyCornerView';
 import { CreatorAboutView } from './views/CreatorAboutView';
 
-type AppRoute = 'home' | 'explore' | 'garden' | 'teacher' | 'family' | 'about';
+const GUEST_CHILD_PROFILE: ChildProfile = {
+  id: 'guest-child',
+  name: 'Bạn nhỏ Khám phá',
+  avatarEmoji: '🌟',
+  ageGroup: '4-5',
+  className: 'Chế độ khách',
+  preferredLevel: 'kham_pha',
+  autoAdaptLevel: true,
+  records: [],
+  garden: [],
+  teacherNoteForFamily: '',
+};
 
-export default function App() {
+function mergeById<T extends { id: string }>(local: T[], remote: T[]): T[] {
+  const map = new Map<string, T>();
+  local.forEach((item) => map.set(item.id, item));
+  remote.forEach((item) => map.set(item.id, item));
+  return Array.from(map.values());
+}
+
+function AppContent() {
   const [state, setState] = useState<AppState>(() => loadAppState());
-  const [showWelcome, setShowWelcome] = useState(true);
-  const [route, setRoute] = useState<AppRoute>('home');
-  const [selectedWorldId, setSelectedWorldId] = useState<WorldId | null>(null);
 
-  // Active playable activity & queue
+  // 4 Independent Interfaces Router
+  const [activeSpace, setActiveSpace] = useState<ActiveSpace>('welcome');
+
+  // Firebase Auth & Session state
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [pendingSyncCount, setPendingSyncCount] = useState(() => getPendingQueueCount());
+
+  // Space authorization state
+  const [teacherSessionOpen, setTeacherSessionOpen] = useState(false);
+  const [childSessionMode, setChildSessionMode] = useState<ChildSessionMode | null>(null);
+  const [boundChildId, setBoundChildId] = useState<string | null>(null);
+  const [familyLinkedChildIds, setFamilyLinkedChildIds] = useState<string[]>([]);
+  const [familySelectedChildId, setFamilySelectedChildId] = useState<string>('');
+  const [familyForceGate, setFamilyForceGate] = useState(false);
+
+  // Focused Gameplay State
   const [playingActivity, setPlayingActivity] = useState<ActivityItem | null>(null);
   const [playQueue, setPlayQueue] = useState<ActivityItem[]>([]);
+  const [activeAssignment, setActiveAssignment] = useState<AssignedActivity | null>(null);
   const [presentationMode, setPresentationMode] = useState(false);
+  const [playingReturnSpace, setPlayingReturnSpace] = useState<ActiveSpace>('child');
+  const [playingStartedAtIso, setPlayingStartedAtIso] = useState<string>('');
 
-  // Modals & adult gate
+  // Inclusive Settings & Screen-Time Reminder
   const [inclusiveOpen, setInclusiveOpen] = useState(false);
-  const [adultUnlocked, setAdultUnlocked] = useState(false);
-  const [pendingAdultRoute, setPendingAdultRoute] = useState<'teacher' | 'family' | null>(null);
-
-  // Screen-time wellness reminder
   const [minutesElapsed, setMinutesElapsed] = useState(0);
   const [screenTimeBannerOpen, setScreenTimeBannerOpen] = useState(false);
 
+  // Persist local cache cleanly
   useEffect(() => {
     saveAppState(state);
   }, [state]);
 
   const brand = state.brand ?? DEFAULT_BRAND_PROFILE;
 
-  // Keep document title & brand CSS custom properties synchronized across the whole app
+  // Sync page title & CSS brand variables
   useEffect(() => {
     document.title = `${brand.appName} – ${brand.appVietnameseTitle}`;
     const root = document.documentElement;
@@ -88,21 +138,180 @@ export default function App() {
     root.style.setProperty('--sonca-purple', brand.colors.purple);
   }, [brand.appName, brand.appVietnameseTitle, brand.colors]);
 
-  const activeChild = useMemo(() => {
-    return state.children.find((c) => c.id === state.activeChildId) ?? state.children[0];
-  }, [state.children, state.activeChildId]);
+  // Subscribe Firebase Auth & verify Firestore connection
+  useEffect(() => {
+    void testConnection();
+    const unsub = subscribeAuth((user) => {
+      setAuthUser(user);
+      setAuthLoading(false);
+      if (user) {
+        void flushPendingMutations(user).then(() => {
+          setPendingSyncCount(getPendingQueueCount());
+        });
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Re-flush offline queue when browser regains connectivity
+  useEffect(() => {
+    const handleOnline = () => {
+      if (authUser) {
+        void flushPendingMutations(authUser).then(() => {
+          setPendingSyncCount(getPendingQueueCount());
+        });
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [authUser]);
+
+  // Real-time Firestore subscriptions when Teacher is signed in
+  useEffect(() => {
+    if (!authUser || activeSpace !== 'teacher') return;
+    setTeacherSessionOpen(true);
+    void ensureUserProfile(authUser, 'teacher');
+
+    const unsub = subscribeTeacherCloudData(authUser, {
+      onChildren: (cloudChildren) => {
+        if (cloudChildren.length === 0) return;
+        setState((prev) => {
+          const merged = cloudChildren.map((cc) => {
+            const existing = prev.children.find((lc) => lc.id === cc.id);
+            return existing
+              ? { ...existing, ...cc, records: existing.records }
+              : cc;
+          });
+          const localOnly = prev.children.filter(
+            (lc) => !cloudChildren.some((cc) => cc.id === lc.id)
+          );
+          return { ...prev, children: [...merged, ...localOnly] };
+        });
+      },
+      onAssignments: (cloudAsgs) => {
+        setState((prev) => ({
+          ...prev,
+          assignments: mergeById(prev.assignments, cloudAsgs),
+        }));
+      },
+      onSessions: (cloudSessions) => {
+        setState((prev) => ({
+          ...prev,
+          sessions: mergeById(prev.sessions, cloudSessions),
+        }));
+      },
+      onObservations: (cloudObs) => {
+        setState((prev) => ({
+          ...prev,
+          observations: mergeById(prev.observations, cloudObs),
+        }));
+      },
+      onMessages: (cloudMsgs) => {
+        setState((prev) => ({
+          ...prev,
+          messages: mergeById(prev.messages, cloudMsgs),
+        }));
+      },
+      onFamilyLogs: (cloudLogs) => {
+        setState((prev) => ({
+          ...prev,
+          familyLogs: mergeById(prev.familyLogs, cloudLogs),
+        }));
+      },
+      onPairingCodes: (cloudCodes) => {
+        setState((prev) => {
+          const map = new Map<string, PairingCodeRecord>();
+          prev.pairingCodes.forEach((p) => map.set(p.code, p));
+          cloudCodes.forEach((p) => map.set(p.code, p));
+          return { ...prev, pairingCodes: Array.from(map.values()) };
+        });
+      },
+      onCaregiverLinks: (cloudLinks) => {
+        setState((prev) => ({
+          ...prev,
+          caregiverLinks: mergeById(prev.caregiverLinks, cloudLinks),
+        }));
+      },
+      onArtworks: (cloudArts) => {
+        setState((prev) => ({
+          ...prev,
+          artworks: mergeById(prev.artworks, cloudArts),
+        }));
+      },
+    });
+
+    return () => unsub();
+  }, [authUser, activeSpace]);
+
+  // Fetch strictly scoped linked child data when Parent is signed in
+  useEffect(() => {
+    if (!authUser || activeSpace !== 'family') return;
+    void ensureUserProfile(authUser, 'parent');
+    let cancelled = false;
+    void fetchCaregiverLinkedData(authUser).then((res) => {
+      if (cancelled) return;
+      if (res.children.length > 0) {
+        const ids = res.children.map((c) => c.id);
+        setFamilyLinkedChildIds((prev) => Array.from(new Set([...prev, ...ids])));
+        setFamilySelectedChildId((prev) => prev || ids[0]);
+        setState((prev) => ({
+          ...prev,
+          children: mergeById(prev.children, res.children),
+          assignments: mergeById(prev.assignments, res.assignments),
+          sessions: mergeById(prev.sessions, res.sessions),
+          observations: mergeById(prev.observations, res.observations),
+          messages: mergeById(prev.messages, res.messages),
+          familyLogs: mergeById(prev.familyLogs, res.familyLogs),
+          artworks: mergeById(prev.artworks, res.artworks),
+          caregiverLinks: mergeById(prev.caregiverLinks, res.links),
+        }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authUser, activeSpace]);
 
   const allActivities = useMemo(
     () => [...state.customActivities, ...BUILT_IN_ACTIVITIES],
     [state.customActivities]
   );
 
-  // Gentle screen-time monitor (active when child is exploring or playing)
+  const teacherActiveChild = useMemo(
+    () => state.children.find((c) => c.id === state.activeChildId) ?? state.children[0],
+    [state.children, state.activeChildId]
+  );
+
+  const childSpaceProfile = useMemo(() => {
+    if (childSessionMode === 'guest') return GUEST_CHILD_PROFILE;
+    if (boundChildId) {
+      return state.children.find((c) => c.id === boundChildId) ?? GUEST_CHILD_PROFILE;
+    }
+    return GUEST_CHILD_PROFILE;
+  }, [childSessionMode, boundChildId, state.children]);
+
+  const familyLinkedChildren = useMemo(() => {
+    const idSet = new Set(familyLinkedChildIds);
+    return state.children.filter((c) => idSet.has(c.id));
+  }, [state.children, familyLinkedChildIds]);
+
+  // Children authorized for this adult to open on child device (NEVER arbitrary classmates!)
+  const authorizedChildrenForChildGate = useMemo(() => {
+    if (teacherSessionOpen) {
+      return state.children.filter((c) => !c.archived);
+    }
+    if (familyLinkedChildren.length > 0) {
+      return familyLinkedChildren;
+    }
+    return [];
+  }, [teacherSessionOpen, state.children, familyLinkedChildren]);
+
+  // Screen-time wellness monitor ONLY inside Child Space / Focused Gameplay
   useEffect(() => {
-    if (showWelcome) return;
-    const isChildZone =
-      route === 'home' || route === 'explore' || route === 'garden' || Boolean(playingActivity);
-    if (!isChildZone || screenTimeBannerOpen) return;
+    const inChildArea =
+      (activeSpace === 'child' && childSessionMode !== null) ||
+      (Boolean(playingActivity) && !presentationMode);
+    if (!inChildArea || screenTimeBannerOpen) return;
 
     const timer = window.setInterval(() => {
       setMinutesElapsed((prev) => {
@@ -123,14 +332,21 @@ export default function App() {
 
     return () => window.clearInterval(timer);
   }, [
-    showWelcome,
-    route,
+    activeSpace,
+    childSessionMode,
     playingActivity,
+    presentationMode,
     screenTimeBannerOpen,
     state.teacherSettings.screenTimeReminderMinutes,
     state.inclusive.soundEnabled,
     state.inclusive.speechRate,
   ]);
+
+  useEffect(() => {
+    if (!state.inclusive.soundEnabled) {
+      stopSpeaking();
+    }
+  }, [state.inclusive.soundEnabled]);
 
   const handleSpeak = useCallback(
     (text: string, tone: SpeechTone = 'instruction', customAudioDataUrl?: string) => {
@@ -144,90 +360,357 @@ export default function App() {
     [state.inclusive.soundEnabled, state.inclusive.speechRate]
   );
 
-  // Immediately stop any active speech whenever sound is muted
-  useEffect(() => {
-    if (!state.inclusive.soundEnabled) {
-      stopSpeaking();
+  // =========================================================================
+  // Auth & Pairing Code Handlers
+  // =========================================================================
+  const handleSignInGoogle = async (role: 'teacher' | 'parent') => {
+    const user = await signInWithGoogle();
+    await ensureUserProfile(user, role);
+    if (role === 'teacher') {
+      setTeacherSessionOpen(true);
     }
-  }, [state.inclusive.soundEnabled]);
-
-  const requestAdultRoute = (target: 'teacher' | 'family') => {
-    stopSpeaking();
-    setPlayingActivity(null);
-    setPresentationMode(false);
-    if (adultUnlocked) {
-      setRoute(target);
-    } else {
-      setPendingAdultRoute(target);
-    }
+    await flushPendingMutations(user);
+    setPendingSyncCount(getPendingQueueCount());
   };
 
-  const navigateChildRoute = (target: 'home' | 'explore' | 'garden' | 'about') => {
-    stopSpeaking();
-    setPlayingActivity(null);
-    setPresentationMode(false);
-    if (target === 'home') {
-      setSelectedWorldId(null);
-    }
-    setRoute(target);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const handleSignOut = async () => {
+    await signOutUser();
+    setTeacherSessionOpen(false);
+    setFamilyLinkedChildIds([]);
+    setFamilySelectedChildId('');
+    setBoundChildId(null);
+    setChildSessionMode(null);
+    setActiveSpace('welcome');
   };
 
-  const handleUpdateBrand = (patch: Partial<BrandProfile>) => {
+  const localPairingChildLookup = (code: string): ChildProfile | null => {
+    const normalized = code.trim().toUpperCase();
+    const record = state.pairingCodes.find(
+      (pc) =>
+        pc.code === normalized &&
+        !pc.revoked &&
+        Date.parse(pc.expiresAt) > Date.now()
+    );
+    if (!record) return null;
+    return state.children.find((c) => c.id === record.childId) ?? null;
+  };
+
+  const handleGeneratePairingCode = (child: ChildProfile): PairingCodeRecord => {
+    const now = new Date();
+    const expires = new Date(now.getTime() + 14 * 86400_000);
+    const record: PairingCodeRecord = {
+      code: generateSecurePairingCode(),
+      childId: child.id,
+      childNickname: child.name,
+      childAvatar: child.avatarEmoji,
+      ageGroup: child.ageGroup,
+      className: child.className ?? 'Lớp Sơn Ca',
+      teacherUid: authUser?.uid ?? 'local-teacher',
+      teacherName: brand.authorTitleName,
+      revoked: false,
+      expiresAt: expires.toISOString(),
+      createdAt: now.toISOString(),
+    };
     setState((prev) => ({
       ...prev,
-      brand: {
-        ...prev.brand,
-        ...patch,
-        colors: {
-          ...prev.brand.colors,
-          ...(patch.colors ?? {}),
-        },
-      },
+      pairingCodes: [record, ...prev.pairingCodes],
+    }));
+    void syncPairingCodeToCloud(authUser, record);
+    return record;
+  };
+
+  const handleRevokePairingCode = (code: string) => {
+    let updated: PairingCodeRecord | undefined;
+    setState((prev) => ({
+      ...prev,
+      pairingCodes: prev.pairingCodes.map((pc) => {
+        if (pc.code !== code) return pc;
+        updated = { ...pc, revoked: true };
+        return updated;
+      }),
+    }));
+    if (updated) {
+      void syncPairingCodeToCloud(authUser, updated);
+    }
+  };
+
+  const handleRedeemPairingCode = async (
+    code: string,
+    relationship: string
+  ): Promise<{ ok: boolean; error?: string; childId?: string }> => {
+    if (!authUser) {
+      const localChild = localPairingChildLookup(code);
+      if (localChild) {
+        setFamilyLinkedChildIds((prev) =>
+          prev.includes(localChild.id) ? prev : [...prev, localChild.id]
+        );
+        setFamilySelectedChildId(localChild.id);
+        setFamilyForceGate(false);
+        return { ok: true, childId: localChild.id };
+      }
+      return { ok: false, error: 'Vui lòng đăng nhập Google để kết nối bằng mã từ thiết bị khác.' };
+    }
+
+    const res = await redeemPairingCodeOnline(authUser, code, relationship);
+    if (!res.ok || !res.link) {
+      return { ok: false, error: res.error };
+    }
+
+    const linkedChildId = res.link.childId;
+    setFamilyLinkedChildIds((prev) =>
+      prev.includes(linkedChildId) ? prev : [...prev, linkedChildId]
+    );
+    setFamilySelectedChildId(linkedChildId);
+    setFamilyForceGate(false);
+
+    setState((prev) => ({
+      ...prev,
+      children: res.child ? mergeById(prev.children, [res.child]) : prev.children,
+      caregiverLinks: mergeById(prev.caregiverLinks, [res.link!]),
+    }));
+
+    // Refresh full scoped child data from Firestore
+    const fresh = await fetchCaregiverLinkedData(authUser);
+    setState((prev) => ({
+      ...prev,
+      children: mergeById(prev.children, fresh.children),
+      assignments: mergeById(prev.assignments, fresh.assignments),
+      sessions: mergeById(prev.sessions, fresh.sessions),
+      observations: mergeById(prev.observations, fresh.observations),
+      messages: mergeById(prev.messages, fresh.messages),
+      familyLogs: mergeById(prev.familyLogs, fresh.familyLogs),
+      artworks: mergeById(prev.artworks, fresh.artworks),
+    }));
+
+    return { ok: true, childId: linkedChildId };
+  };
+
+  // =========================================================================
+  // Core Educational CRUD & Real-Time Assignment / Gameplay Handlers
+  // =========================================================================
+  const handleAddChild = (payload: {
+    name: string;
+    avatarEmoji: string;
+    ageGroup: AgeGroup;
+    className: string;
+    groupName: string;
+  }) => {
+    const nowIso = new Date().toISOString();
+    const newChild: ChildProfile = {
+      id: `be-${Date.now()}`,
+      teacherUid: authUser?.uid,
+      name: payload.name,
+      avatarEmoji: payload.avatarEmoji,
+      ageGroup: payload.ageGroup,
+      className: payload.className,
+      groupName: payload.groupName,
+      archived: false,
+      preferredLevel:
+        payload.ageGroup === '3-4'
+          ? 'lam_quen'
+          : payload.ageGroup === '4-5'
+          ? 'kham_pha'
+          : 'thu_suc',
+      autoAdaptLevel: true,
+      records: [],
+      garden: [],
+      teacherNoteForFamily: `Chào mừng ${payload.name} đến với ${brand.appName}! Gia đình cùng bé khám phá thật vui mỗi ngày nhé!`,
+      isSample: false,
+      createdAt: nowIso,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      activeChildId: newChild.id,
+      children: [...prev.children, newChild],
+    }));
+    void syncChildToCloud(authUser, newChild);
+  };
+
+  const handleUpdateChild = (id: string, patch: Partial<ChildProfile>) => {
+    let target: ChildProfile | undefined;
+    setState((prev) => ({
+      ...prev,
+      children: prev.children.map((c) => {
+        if (c.id !== id) return c;
+        target = { ...c, ...patch };
+        return target;
+      }),
+    }));
+    if (target) {
+      void syncChildToCloud(authUser, target);
+    }
+  };
+
+  const handleDeleteChild = (id: string) => {
+    setState((prev) => {
+      const remaining = prev.children.filter((c) => c.id !== id);
+      return {
+        ...prev,
+        activeChildId:
+          prev.activeChildId === id ? remaining[0]?.id ?? '' : prev.activeChildId,
+        children: remaining.length > 0 ? remaining : createCleanEmptyState().children,
+      };
+    });
+    void deleteChildFromCloud(authUser, id);
+  };
+
+  const handleSendAssignments = (payload: {
+    activities: ActivityItem[];
+    targetScope: 'class' | 'group' | 'child';
+    targetChildIds: string[];
+    groupName?: string;
+    topic: string;
+    teacherNote: string;
+    startDate: string;
+    recommendedWindow: string;
+  }) => {
+    const nowIso = new Date().toISOString();
+    const batchId = `batch-${Date.now()}`;
+    const created: AssignedActivity[] = [];
+
+    payload.targetChildIds.forEach((childId) => {
+      payload.activities.forEach((act, idx) => {
+        const asg: AssignedActivity = {
+          id: `asg-${batchId}-${childId}-${idx}`,
+          batchId,
+          teacherUid: authUser?.uid,
+          childId,
+          targetScope: payload.targetScope,
+          groupName: payload.groupName,
+          activityId: act.id,
+          activityTitle: act.title,
+          worldId: act.worldId,
+          topic: payload.topic,
+          teacherNote: payload.teacherNote,
+          startDate: payload.startDate,
+          recommendedWindow: payload.recommendedWindow,
+          orderIndex: idx,
+          status: 'chua_kham_pha',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        created.push(asg);
+        void syncAssignmentToCloud(authUser, asg);
+      });
+    });
+
+    setState((prev) => ({
+      ...prev,
+      assignments: [...created, ...prev.assignments],
     }));
   };
 
-  const handleResetBrand = () => {
+  const handleDeleteAssignment = (id: string) => {
     setState((prev) => ({
       ...prev,
-      brand: { ...DEFAULT_BRAND_PROFILE, colors: { ...DEFAULT_BRAND_PROFILE.colors } },
+      assignments: prev.assignments.filter((a) => a.id !== id),
     }));
   };
 
   const handleStartActivity = (
     activity: ActivityItem,
     queue?: ActivityItem[],
-    presentation = false
+    options?: {
+      presentation?: boolean;
+      assignment?: AssignedActivity;
+      returnSpace?: ActiveSpace;
+    }
   ) => {
+    const isPres = Boolean(options?.presentation);
+    const asg = options?.assignment ?? null;
+    const retSpace = options?.returnSpace ?? activeSpace;
+    const nowIso = new Date().toISOString();
+
     setPlayQueue(queue && queue.length > 0 ? queue : [activity]);
     setPlayingActivity(activity);
-    setPresentationMode(presentation);
+    setActiveAssignment(asg);
+    setPresentationMode(isPres);
+    setPlayingReturnSpace(retSpace);
+    setPlayingStartedAtIso(nowIso);
+
+    // Mark teacher-assigned activity as "dang_kham_pha" immediately when real child starts it
+    if (asg && !isPres && childSessionMode !== 'guest' && asg.status === 'chua_kham_pha') {
+      setState((prev) => ({
+        ...prev,
+        assignments: prev.assignments.map((a) =>
+          a.id === asg.id ? { ...a, status: 'dang_kham_pha', updatedAt: nowIso } : a
+        ),
+      }));
+      void updateAssignmentStatusCloud(authUser, asg.id, 'dang_kham_pha');
+    }
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleFinishActivity = (stats: { attempts: number; usedHint: boolean }): GardenRewardKind => {
+  const getCurrentPlayingChild = (): ChildProfile | null => {
+    if (presentationMode) return null;
+    if (playingReturnSpace === 'family') {
+      return familyLinkedChildren.find((c) => c.id === familySelectedChildId) ?? familyLinkedChildren[0] ?? null;
+    }
+    if (childSessionMode === 'guest') return null;
+    if (boundChildId) {
+      return state.children.find((c) => c.id === boundChildId) ?? null;
+    }
+    return null;
+  };
+
+  const handleFinishActivity = (stats: {
+    attempts: number;
+    usedHint: boolean;
+    hintsUsed: number;
+    durationSec: number;
+    events: ActivitySessionEvent[];
+  }): GardenRewardKind => {
     const act = playingActivity;
-    const rewardKind = pickNextGardenReward(activeChild.garden.length);
-    if (!act) return rewardKind;
+    const targetChild = getCurrentPlayingChild();
+    const existingGardenCount = targetChild?.garden.length ?? 0;
+    const rewardKind = pickNextGardenReward(existingGardenCount);
+
+    // Guest Mode & Classroom Presentation Mode NEVER write to any child's profile!
+    if (!act || !targetChild) return rewardKind;
 
     const nowIso = new Date().toISOString();
-    const gardenCount = activeChild.garden.length;
-    const xPercent = 14 + ((gardenCount * 19) % 74);
+    const xPercent = 14 + ((existingGardenCount * 19) % 74);
     const isSkyReward = rewardKind === 'buom' || rewardKind === 'nang';
     const yPercent = isSkyReward
-      ? 22 + ((gardenCount * 11) % 24)
-      : 54 + ((gardenCount * 13) % 26);
+      ? 22 + ((existingGardenCount * 11) % 24)
+      : 54 + ((existingGardenCount * 13) % 26);
+
+    const sessionId = `sess-${targetChild.id}-${act.id}-${Date.parse(playingStartedAtIso) || Date.now()}`;
+    const newSession: ActivitySessionRecord = {
+      id: sessionId,
+      childId: targetChild.id,
+      teacherUid: targetChild.teacherUid ?? authUser?.uid,
+      assignmentId: activeAssignment?.id,
+      activityId: act.id,
+      activityTitle: act.title,
+      worldId: act.worldId,
+      domain: act.domain,
+      source: activeAssignment ? 'assigned' : 'self_selected',
+      status: 'completed',
+      attempts: stats.attempts,
+      hintsUsed: stats.hintsUsed,
+      independenceLevel: computeAssessmentLevel(stats.attempts, stats.usedHint),
+      durationSec: stats.durationSec,
+      events: stats.events,
+      startedAt: playingStartedAtIso || nowIso,
+      completedAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    let updatedChild: ChildProfile | undefined;
 
     setState((prev) => ({
       ...prev,
       children: prev.children.map((child) => {
-        if (child.id !== prev.activeChildId) return child;
-        return {
+        if (child.id !== targetChild.id) return child;
+        updatedChild = {
           ...child,
           records: [
             ...child.records,
             {
-              id: `rec-${Date.now()}`,
+              id: `rec-${targetChild.id}-${Date.now()}`,
               activityId: act.id,
               activityTitle: act.title,
               worldId: act.worldId,
@@ -236,6 +719,9 @@ export default function App() {
               attempts: stats.attempts,
               usedHint: stats.usedHint,
               supportLevel: computeSupportLevel(stats.attempts, stats.usedHint),
+              assignmentId: activeAssignment?.id,
+              source: activeAssignment ? 'assigned' : 'self_selected',
+              durationSec: stats.durationSec,
             },
           ],
           garden: [
@@ -250,27 +736,93 @@ export default function App() {
             },
           ],
         };
+        return updatedChild;
       }),
+      assignments: prev.assignments.map((a) =>
+        activeAssignment && a.id === activeAssignment.id
+          ? { ...a, status: 'da_kham_pha', updatedAt: nowIso }
+          : a
+      ),
+      sessions: [newSession, ...prev.sessions.filter((s) => s.id !== sessionId)],
     }));
+
+    if (updatedChild) {
+      void syncChildToCloud(authUser, updatedChild);
+    }
+    void syncSessionToCloud(authUser, newSession);
+    if (activeAssignment) {
+      void updateAssignmentStatusCloud(authUser, activeAssignment.id, 'da_kham_pha');
+    }
 
     return rewardKind;
   };
 
+  const handleExitActivity = (summary?: {
+    completed: boolean;
+    attempts: number;
+    hintsUsed: number;
+    durationSec: number;
+    events: ActivitySessionEvent[];
+  }) => {
+    const act = playingActivity;
+    const targetChild = getCurrentPlayingChild();
+
+    // If child paused before completion, save paused session so "Tiếp tục hoạt động đang làm" works!
+    if (act && targetChild && summary && !summary.completed) {
+      const nowIso = new Date().toISOString();
+      const sessionId = `sess-${targetChild.id}-${act.id}-${Date.parse(playingStartedAtIso) || Date.now()}`;
+      const pausedSession: ActivitySessionRecord = {
+        id: sessionId,
+        childId: targetChild.id,
+        teacherUid: targetChild.teacherUid ?? authUser?.uid,
+        assignmentId: activeAssignment?.id,
+        activityId: act.id,
+        activityTitle: act.title,
+        worldId: act.worldId,
+        domain: act.domain,
+        source: activeAssignment ? 'assigned' : 'self_selected',
+        status: 'paused',
+        attempts: summary.attempts,
+        hintsUsed: summary.hintsUsed,
+        independenceLevel: 'dang_tien_bo',
+        durationSec: summary.durationSec,
+        events: summary.events,
+        startedAt: playingStartedAtIso || nowIso,
+        updatedAt: nowIso,
+      };
+      setState((prev) => ({
+        ...prev,
+        sessions: [pausedSession, ...prev.sessions.filter((s) => s.id !== sessionId)],
+      }));
+      void syncSessionToCloud(authUser, pausedSession);
+    }
+
+    stopSpeaking();
+    setPlayingActivity(null);
+    setActiveAssignment(null);
+    setPresentationMode(false);
+    setActiveSpace(playingReturnSpace);
+  };
+
   const handleSaveArtwork = (title: string, dataUrl: string) => {
+    const targetChild = getCurrentPlayingChild();
+    if (!targetChild) return; // Never save artwork in Guest or Classroom Presentation mode
     const nowIso = new Date().toISOString();
+    const art = {
+      id: `art-${targetChild.id}-${Date.now()}`,
+      title,
+      dataUrl,
+      createdAt: nowIso,
+      childId: targetChild.id,
+      teacherUid: targetChild.teacherUid ?? authUser?.uid,
+      activityId: playingActivity?.id,
+      sharedWithFamily: true,
+    };
     setState((prev) => ({
       ...prev,
-      artworks: [
-        {
-          id: `art-${Date.now()}`,
-          title,
-          dataUrl,
-          createdAt: nowIso,
-          childId: prev.activeChildId,
-        },
-        ...prev.artworks,
-      ],
+      artworks: [art, ...prev.artworks],
     }));
+    void syncArtworkToCloud(authUser, art);
   };
 
   const handleDeleteArtwork = (id: string) => {
@@ -280,72 +832,109 @@ export default function App() {
     }));
   };
 
-  const handleChangeAgeGroup = (age: AgeGroup) => {
-    setState((prev) => ({
-      ...prev,
-      children: prev.children.map((c) =>
-        c.id === prev.activeChildId ? { ...c, ageGroup: age } : c
-      ),
-    }));
-  };
-
-  const handleAddChild = (name: string, avatarEmoji: string, ageGroup: AgeGroup) => {
-    const id = `be-${Date.now()}`;
-    setState((prev) => ({
-      ...prev,
-      activeChildId: id,
-      children: [
-        ...prev.children,
-        {
-          id,
-          name,
-          avatarEmoji,
-          ageGroup,
-          preferredLevel: ageGroup === '3-4' ? 'lam_quen' : ageGroup === '4-5' ? 'kham_pha' : 'thu_suc',
-          autoAdaptLevel: true,
-          records: [],
-          garden: [],
-          teacherNoteForFamily: `Chào mừng bé đến với ${brand.appName}! Gia đình cùng bé khám phá thật vui mỗi ngày nhé!`,
-          isSample: false,
-        },
-      ],
-    }));
-  };
-
-  const handleUpdateChildAdaptive = (
-    childId: string,
-    autoAdaptLevel: boolean,
-    preferredLevel: DifficultyLevel
-  ) => {
-    setState((prev) => ({
-      ...prev,
-      children: prev.children.map((c) =>
-        c.id === childId ? { ...c, autoAdaptLevel, preferredLevel } : c
-      ),
-    }));
-  };
-
-  const handleUpdateFamilyNote = (childId: string, note: string) => {
-    setState((prev) => ({
-      ...prev,
-      children: prev.children.map((c) =>
-        c.id === childId ? { ...c, teacherNoteForFamily: note } : c
-      ),
-    }));
-  };
-
   const handleAddObservation = (obs: Omit<TeacherObservation, 'id'>) => {
+    const targetChild = state.children.find((c) => c.id === obs.childId);
+    const created: TeacherObservation = {
+      ...obs,
+      id: `obs-${obs.childId}-${Date.now()}`,
+      teacherUid: targetChild?.teacherUid ?? authUser?.uid,
+      createdAt: obs.createdAt ?? new Date().toISOString(),
+    };
     setState((prev) => ({
       ...prev,
-      observations: [...prev.observations, { ...obs, id: `obs-${Date.now()}` }],
+      observations: [...prev.observations, created],
     }));
+    void syncObservationToCloud(authUser, created);
+  };
+
+  const handleSendTeacherMessage = (payload: {
+    targetChildIds: string[];
+    category: FamilyMessageCategory;
+    content: string;
+  }) => {
+    const nowIso = new Date().toISOString();
+    const created: FamilyMessageRecord[] = payload.targetChildIds.map((childId, idx) => {
+      const child = state.children.find((c) => c.id === childId);
+      const msg: FamilyMessageRecord = {
+        id: `msg-${childId}-${Date.now()}-${idx}`,
+        teacherUid: child?.teacherUid ?? authUser?.uid,
+        childId,
+        senderRole: 'teacher',
+        senderUid: authUser?.uid,
+        senderName: brand.authorTitleName,
+        category: payload.category,
+        content: payload.content,
+        readByRecipient: false,
+        createdAt: nowIso,
+      };
+      void syncMessageToCloud(authUser, msg);
+      return msg;
+    });
+
+    setState((prev) => ({
+      ...prev,
+      messages: [...created, ...prev.messages],
+    }));
+  };
+
+  const handleSendFamilyMessage = (childId: string, content: string) => {
+    const child = state.children.find((c) => c.id === childId);
+    const nowIso = new Date().toISOString();
+    const msg: FamilyMessageRecord = {
+      id: `msg-fam-${childId}-${Date.now()}`,
+      teacherUid: child?.teacherUid ?? authUser?.uid,
+      childId,
+      senderRole: 'family',
+      senderUid: authUser?.uid,
+      senderName: authUser?.displayName || `Gia đình ${child?.name ?? 'bé'}`,
+      category: 'chia_se_tu_gia_dinh',
+      content,
+      readByRecipient: false,
+      createdAt: nowIso,
+    };
+    setState((prev) => ({
+      ...prev,
+      messages: [msg, ...prev.messages],
+    }));
+    void syncMessageToCloud(authUser, msg);
+  };
+
+  const handleLogFamilyHomeActivity = (payload: {
+    childId: string;
+    activityTitle: string;
+    worldId?: WorldId;
+    reflectionNote: string;
+  }) => {
+    const child = state.children.find((c) => c.id === payload.childId);
+    const nowIso = new Date().toISOString();
+    const log = {
+      id: `flog-${payload.childId}-${Date.now()}`,
+      teacherUid: child?.teacherUid ?? authUser?.uid,
+      childId: payload.childId,
+      parentUid: authUser?.uid,
+      parentName: authUser?.displayName || `Gia đình ${child?.name ?? 'bé'}`,
+      activityTitle: payload.activityTitle,
+      worldId: payload.worldId,
+      completedAtHome: true,
+      reflectionNote: payload.reflectionNote,
+      createdAt: nowIso,
+    };
+    setState((prev) => ({
+      ...prev,
+      familyLogs: [log, ...prev.familyLogs],
+    }));
+    void syncFamilyLogToCloud(authUser, log);
   };
 
   const handleSaveCustomActivity = (activity: ActivityItem) => {
     setState((prev) => ({
       ...prev,
-      customActivities: [activity, ...prev.customActivities],
+      customActivities: [
+        activity,
+        ...prev.customActivities.filter((a) => a.id !== activity.id),
+      ],
     }));
+    void syncCustomMaterialToCloud(authUser, activity);
   };
 
   const handleDeleteCustomActivity = (id: string) => {
@@ -370,28 +959,34 @@ export default function App() {
     });
   };
 
-  const handleSavePlaylist = (pl: Omit<ActivityPlaylist, 'id' | 'createdAt'>) => {
-    setState((prev) => ({
-      ...prev,
-      playlists: [
-        {
-          ...pl,
-          id: `pl-${Date.now()}`,
-          createdAt: new Date().toISOString(),
+  const handleUpdateBrand = (patch: Partial<BrandProfile>) => {
+    let nextBrand: BrandProfile | undefined;
+    setState((prev) => {
+      nextBrand = {
+        ...prev.brand,
+        ...patch,
+        colors: {
+          ...prev.brand.colors,
+          ...(patch.colors ?? {}),
         },
-        ...prev.playlists,
-      ],
-    }));
+      };
+      return { ...prev, brand: nextBrand };
+    });
+    if (nextBrand) {
+      void syncBrandToCloud(authUser, nextBrand);
+    }
   };
 
-  const handleDeletePlaylist = (id: string) => {
-    setState((prev) => ({
-      ...prev,
-      playlists: prev.playlists.filter((p) => p.id !== id),
-    }));
+  const handleResetBrand = () => {
+    const resetBrand = {
+      ...DEFAULT_BRAND_PROFILE,
+      colors: { ...DEFAULT_BRAND_PROFILE.colors },
+    };
+    setState((prev) => ({ ...prev, brand: resetBrand }));
+    void syncBrandToCloud(authUser, resetBrand);
   };
 
-  // Next activity inside active playQueue
+  // Play queue navigation
   const currentQueueIndex = playingActivity
     ? playQueue.findIndex((a) => a.id === playingActivity.id)
     : -1;
@@ -400,6 +995,7 @@ export default function App() {
   const handleNextInQueue = () => {
     if (hasNextInQueue) {
       setPlayingActivity(playQueue[currentQueueIndex + 1]);
+      setPlayingStartedAtIso(new Date().toISOString());
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -416,300 +1012,256 @@ export default function App() {
     <div className={rootClasses}>
       <AmbientBackdrop reduceMotion={state.inclusive.reduceMotion} />
 
-      {/* Magical Village Welcome Screen */}
-      {showWelcome ? (
+      {/* FOCUSED GAMEPLAY MODE (Fullscreen clean distraction-free stage) */}
+      {playingActivity ? (
+        <ActivityPlayer
+          activity={playingActivity}
+          brand={brand}
+          inclusive={state.inclusive}
+          presentationMode={presentationMode}
+          guestMode={!presentationMode && childSessionMode === 'guest' && playingReturnSpace === 'child'}
+          teacherAssignmentNote={activeAssignment?.teacherNote}
+          onToggleSound={() =>
+            setState((prev) => ({
+              ...prev,
+              inclusive: { ...prev.inclusive, soundEnabled: !prev.inclusive.soundEnabled },
+            }))
+          }
+          onBack={handleExitActivity}
+          onGoHome={() => handleExitActivity()}
+          hasNextActivity={hasNextInQueue}
+          onNextActivity={handleNextInQueue}
+          onSaveArtwork={handleSaveArtwork}
+          onFinishActivity={handleFinishActivity}
+        />
+      ) : activeSpace === 'welcome' ? (
+        /* INTERFACE 1: MÀN HÌNH CHÀO MỪNG */
         <WelcomeScreen
           brand={brand}
           inclusive={state.inclusive}
-          onStartExplore={() => {
-            setShowWelcome(false);
-            setRoute('home');
+          onToggleSound={() =>
+            setState((prev) => ({
+              ...prev,
+              inclusive: { ...prev.inclusive, soundEnabled: !prev.inclusive.soundEnabled },
+            }))
+          }
+          onSelectSpace={(space) => {
+            stopSpeaking();
+            setActiveSpace(space);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          onSkip={() => {
-            setShowWelcome(false);
-            setRoute('home');
+          onOpenAbout={() => {
+            stopSpeaking();
+            setActiveSpace('about');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
+      ) : activeSpace === 'about' ? (
+        /* BRAND & CREATOR ABOUT PAGE */
+        <CreatorAboutView
+          brand={brand}
+          inclusive={state.inclusive}
+          onUpdateBrand={handleUpdateBrand}
+          onGoHome={() => setActiveSpace('welcome')}
+          onOpenTeacherCorner={() => setActiveSpace('teacher')}
+        />
+      ) : activeSpace === 'child' ? (
+        /* INTERFACE 2: KHÔNG GIAN BÉ CÙNG KHÁM PHÁ */
+        childSessionMode === null ? (
+          <SpaceAccessGate
+            targetSpace="child"
+            brand={brand}
+            authUser={authUser}
+            authLoading={authLoading}
+            authorizedChildren={authorizedChildrenForChildGate}
+            localPairingChildLookup={localPairingChildLookup}
+            onSignInGoogle={handleSignInGoogle}
+            onRedeemPairingCode={handleRedeemPairingCode}
+            onEnterChildLinked={(cid) => {
+              setBoundChildId(cid);
+              setChildSessionMode('linked');
+            }}
+            onEnterChildGuest={() => {
+              setBoundChildId(null);
+              setChildSessionMode('guest');
+            }}
+            onEnterTeacherOfflineLocal={() => {}}
+            onEnterFamilyLocalChild={() => {}}
+            onBackWelcome={() => setActiveSpace('welcome')}
+            onOpenAbout={() => setActiveSpace('about')}
+          />
+        ) : (
+          <ChildSpaceView
+            brand={brand}
+            mode={childSessionMode}
+            activeChild={childSpaceProfile}
+            allActivities={allActivities}
+            assignments={state.assignments}
+            sessions={state.sessions}
+            artworks={state.artworks}
+            showEnglishWorld={state.teacherSettings.showEnglishWorld}
+            inclusive={state.inclusive}
+            onToggleSound={() =>
+              setState((prev) => ({
+                ...prev,
+                inclusive: { ...prev.inclusive, soundEnabled: !prev.inclusive.soundEnabled },
+              }))
+            }
+            onOpenInclusive={() => setInclusiveOpen(true)}
+            onStartActivity={(act, queue, asg) =>
+              handleStartActivity(act, queue, {
+                presentation: false,
+                assignment: asg,
+                returnSpace: 'child',
+              })
+            }
+            onDeleteArtwork={handleDeleteArtwork}
+            onSpeakText={handleSpeak}
+            onOpenAbout={() => setActiveSpace('about')}
+            onExitSpace={() => {
+              stopSpeaking();
+              setChildSessionMode(null);
+              setBoundChildId(null);
+              setActiveSpace('welcome');
+            }}
+          />
+        )
+      ) : activeSpace === 'teacher' ? (
+        /* INTERFACE 3: KHÔNG GIAN GÓC HỌC LIỆU CỦA CÔ NHUNG */
+        !teacherSessionOpen && !authUser ? (
+          <SpaceAccessGate
+            targetSpace="teacher"
+            brand={brand}
+            authUser={authUser}
+            authLoading={authLoading}
+            authorizedChildren={[]}
+            localPairingChildLookup={localPairingChildLookup}
+            onSignInGoogle={handleSignInGoogle}
+            onRedeemPairingCode={handleRedeemPairingCode}
+            onEnterChildLinked={() => {}}
+            onEnterChildGuest={() => {}}
+            onEnterTeacherOfflineLocal={() => setTeacherSessionOpen(true)}
+            onEnterFamilyLocalChild={() => {}}
+            onBackWelcome={() => setActiveSpace('welcome')}
+            onOpenAbout={() => setActiveSpace('about')}
+          />
+        ) : (
+          <TeacherCornerView
+            state={state}
+            activeChild={teacherActiveChild}
+            allActivities={allActivities}
+            authUser={authUser}
+            pendingSyncCount={pendingSyncCount}
+            onSignInGoogle={() => handleSignInGoogle('teacher')}
+            onSignOut={handleSignOut}
+            onSelectChild={(id) => setState((prev) => ({ ...prev, activeChildId: id }))}
+            onAddChild={handleAddChild}
+            onUpdateChild={handleUpdateChild}
+            onDeleteChild={handleDeleteChild}
+            onGeneratePairingCode={handleGeneratePairingCode}
+            onRevokePairingCode={handleRevokePairingCode}
+            onSendAssignments={handleSendAssignments}
+            onDeleteAssignment={handleDeleteAssignment}
+            onUpdateFamilyNote={(cid, note) =>
+              handleUpdateChild(cid, { teacherNoteForFamily: note })
+            }
+            onAddObservation={handleAddObservation}
+            onSendMessage={handleSendTeacherMessage}
+            onSaveCustomActivity={handleSaveCustomActivity}
+            onDeleteCustomActivity={handleDeleteCustomActivity}
+            onToggleFavorite={handleToggleFavorite}
+            onUpdateTeacherSettings={(patch) =>
+              setState((prev) => ({
+                ...prev,
+                teacherSettings: { ...prev.teacherSettings, ...patch },
+              }))
+            }
+            onUpdateBrand={handleUpdateBrand}
+            onResetBrand={handleResetBrand}
+            onClearSampleData={() => setState(createCleanEmptyState())}
+            onImportStateJson={(imported) =>
+              setState({
+                ...loadAppState(),
+                ...imported,
+                brand: imported.brand ?? {
+                  ...DEFAULT_BRAND_PROFILE,
+                  colors: { ...DEFAULT_BRAND_PROFILE.colors },
+                },
+              })
+            }
+            onLaunchActivity={(act, queue, pres) =>
+              handleStartActivity(act, queue, {
+                presentation: Boolean(pres),
+                returnSpace: 'teacher',
+              })
+            }
+            onOpenAbout={() => setActiveSpace('about')}
+            onExitSpace={() => {
+              stopSpeaking();
+              setActiveSpace('welcome');
+            }}
+          />
+        )
       ) : (
-        <>
-          {/* Clean Single-Row 3-Zone Top Bar (hidden during focused child gameplay) */}
-          {!playingActivity && (
-            <header className="sticky top-0 z-30 bg-[#FFFDF8]/92 backdrop-blur-md border-b border-[#328A80]/20 shadow-[0_6px_20px_-10px_rgba(50,138,128,0.18)] no-print">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-                {/* Zone 1: Official SON CA SMART KIDS AI Logo + Wordmark */}
-                <button
-                  type="button"
-                  onClick={() => navigateChildRoute('home')}
-                  className="inline-flex items-center gap-2.5 text-left cursor-pointer shrink-0 whitespace-nowrap"
-                >
-                  <SonCaLogo size="sm" customLogoDataUrl={brand.customLogoDataUrl} />
-                  <span className="flex flex-col leading-none">
-                    <span className="font-display font-bold text-base sm:text-lg text-[#21635B] whitespace-nowrap">
-                      {brand.appName}
-                    </span>
-                    <span className="hidden sm:inline text-[11px] font-bold text-[#B47412] mt-0.5 whitespace-nowrap">
-                      {brand.appVietnameseTitle}
-                    </span>
-                  </span>
-                </button>
-
-                {/* Zone 2: Clean Single-Line Navigation Links */}
-                <nav aria-label="Điều hướng chính" className="hidden lg:flex items-center gap-4">
-                  {(
-                    [
-                      { id: 'explore', label: 'Khám phá', icon: Compass, adult: false },
-                      { id: 'garden', label: 'Vườn của bé', icon: Flower2, adult: false },
-                      { id: 'teacher', label: 'Góc cô Nhung', icon: BookOpen, adult: true },
-                      { id: 'family', label: 'Gia đình', icon: HeartHandshake, adult: true },
-                      { id: 'about', label: 'Giới thiệu', icon: Info, adult: false },
-                    ] as const
-                  ).map((nav) => {
-                    const Icon = nav.icon;
-                    const active = route === nav.id;
-                    return (
-                      <button
-                        key={nav.id}
-                        type="button"
-                        onClick={() =>
-                          nav.adult ? requestAdultRoute(nav.id) : navigateChildRoute(nav.id)
-                        }
-                        className={`min-h-[42px] inline-flex items-center gap-1.5 px-2 py-1.5 font-display font-bold text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2 ${
-                          active
-                            ? 'text-[#328A80] border-[#328A80]'
-                            : 'text-[#475569] border-transparent hover:text-[#21635B] hover:border-[#F5C76B]'
-                        }`}
-                      >
-                        <Icon className="w-4 h-4 shrink-0" />
-                        {nav.label}
-                      </button>
-                    );
-                  })}
-                </nav>
-
-                {/* Zone 3: Sound & Inclusive Settings Controls */}
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setState((prev) => ({
-                        ...prev,
-                        inclusive: { ...prev.inclusive, soundEnabled: !prev.inclusive.soundEnabled },
-                      }))
-                    }
-                    className="toy-btn-soft w-11 h-11 rounded-2xl flex items-center justify-center cursor-pointer"
-                    aria-label={state.inclusive.soundEnabled ? 'Tắt giọng đọc' : 'Bật giọng đọc'}
-                    title={state.inclusive.soundEnabled ? 'Đang bật giọng đọc' : 'Đang tắt giọng đọc'}
-                  >
-                    {state.inclusive.soundEnabled ? (
-                      <Volume2 className="w-5 h-5 text-[#328A80]" />
-                    ) : (
-                      <VolumeX className="w-5 h-5 text-[#94A3B8]" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setInclusiveOpen(true)}
-                    className="toy-btn-primary min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-white font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Accessibility className="w-4 h-4 shrink-0" />
-                    <span>Tùy chỉnh</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Mobile / Tablet Quick Nav Row */}
-              <div className="flex lg:hidden items-center justify-around border-t border-[#EFE7D8] px-2 py-1.5 gap-1">
-                {(
-                  [
-                    { id: 'explore', label: 'Khám phá', icon: Compass, adult: false },
-                    { id: 'garden', label: 'Vườn bé', icon: Flower2, adult: false },
-                    { id: 'teacher', label: 'Góc cô', icon: BookOpen, adult: true },
-                    { id: 'family', label: 'Gia đình', icon: HeartHandshake, adult: true },
-                    { id: 'about', label: 'Giới thiệu', icon: Info, adult: false },
-                  ] as const
-                ).map((nav) => {
-                  const Icon = nav.icon;
-                  const active = route === nav.id;
-                  return (
-                    <button
-                      key={nav.id}
-                      type="button"
-                      onClick={() =>
-                        nav.adult ? requestAdultRoute(nav.id) : navigateChildRoute(nav.id)
-                      }
-                      className={`flex-1 min-h-[40px] inline-flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap cursor-pointer ${
-                        active ? 'bg-[#EAF7F5] text-[#21635B]' : 'text-[#475569]'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                      {nav.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </header>
-          )}
-
-          {/* Main Content Stage */}
-          <main className="relative z-10 pb-10">
-            {playingActivity ? (
-              <ActivityPlayer
-                activity={playingActivity}
-                brand={brand}
-                inclusive={state.inclusive}
-                presentationMode={presentationMode}
-                onToggleSound={() =>
-                  setState((prev) => ({
-                    ...prev,
-                    inclusive: { ...prev.inclusive, soundEnabled: !prev.inclusive.soundEnabled },
-                  }))
-                }
-                onBack={() => {
-                  stopSpeaking();
-                  setPlayingActivity(null);
-                  setPresentationMode(false);
-                }}
-                onGoHome={() => navigateChildRoute('home')}
-                hasNextActivity={hasNextInQueue}
-                onNextActivity={handleNextInQueue}
-                onSaveArtwork={handleSaveArtwork}
-                onFinishActivity={handleFinishActivity}
-              />
-            ) : route === 'home' ? (
-              <HomeView
-                brand={brand}
-                activeChild={activeChild}
-                childrenList={state.children}
-                allActivities={allActivities}
-                showEnglishWorld={state.teacherSettings.showEnglishWorld}
-                inclusive={state.inclusive}
-                totalActivitiesCount={allActivities.length}
-                onSelectChild={(id) => setState((prev) => ({ ...prev, activeChildId: id }))}
-                onChangeAgeGroup={handleChangeAgeGroup}
-                onSpeakGreeting={() =>
-                  handleSpeak(brand.greetingSpeech, 'greeting', brand.teacherGreetingAudioUrl)
-                }
-                onSpeakText={handleSpeak}
-                onOpenWorld={(worldId) => {
-                  stopSpeaking();
-                  setSelectedWorldId(worldId);
-                  setRoute('explore');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                onEnterExplore={() => navigateChildRoute('explore')}
-                onEnterGarden={() => navigateChildRoute('garden')}
-                onEnterTeacher={() => requestAdultRoute('teacher')}
-                onEnterFamily={() => requestAdultRoute('family')}
-                onEnterAbout={() => navigateChildRoute('about')}
-                onReplayWelcome={() => {
-                  stopSpeaking();
-                  setShowWelcome(true);
-                }}
-              />
-            ) : route === 'explore' ? (
-              <WorldsHubView
-                activeChild={activeChild}
-                allActivities={allActivities}
-                showEnglishWorld={state.teacherSettings.showEnglishWorld}
-                selectedWorldId={selectedWorldId}
-                inclusive={state.inclusive}
-                onSelectWorld={(id) => {
-                  setSelectedWorldId(id);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                onStartActivity={(act, queue) => handleStartActivity(act, queue, false)}
-                onSpeakText={handleSpeak}
-              />
-            ) : route === 'garden' ? (
-              <GrowthGardenView
-                activeChild={activeChild}
-                artworks={state.artworks}
-                inclusive={state.inclusive}
-                onGoExplore={() => navigateChildRoute('explore')}
-                onDeleteArtwork={handleDeleteArtwork}
-                onSpeakText={handleSpeak}
-              />
-            ) : route === 'about' ? (
-              <CreatorAboutView
-                brand={brand}
-                inclusive={state.inclusive}
-                onUpdateBrand={handleUpdateBrand}
-                onGoHome={() => navigateChildRoute('home')}
-                onOpenTeacherCorner={() => requestAdultRoute('teacher')}
-              />
-            ) : route === 'teacher' ? (
-              <TeacherCornerView
-                state={state}
-                activeChild={activeChild}
-                allActivities={allActivities}
-                onSelectChild={(id) => setState((prev) => ({ ...prev, activeChildId: id }))}
-                onAddChild={handleAddChild}
-                onUpdateChildAdaptive={handleUpdateChildAdaptive}
-                onUpdateFamilyNote={handleUpdateFamilyNote}
-                onAddObservation={handleAddObservation}
-                onSaveCustomActivity={handleSaveCustomActivity}
-                onDeleteCustomActivity={handleDeleteCustomActivity}
-                onToggleFavorite={handleToggleFavorite}
-                onSavePlaylist={handleSavePlaylist}
-                onDeletePlaylist={handleDeletePlaylist}
-                onUpdateTeacherSettings={(patch) =>
-                  setState((prev) => ({
-                    ...prev,
-                    teacherSettings: { ...prev.teacherSettings, ...patch },
-                  }))
-                }
-                onUpdateBrand={handleUpdateBrand}
-                onResetBrand={handleResetBrand}
-                onClearSampleData={() => setState(createCleanEmptyState())}
-                onImportStateJson={(imported) =>
-                  setState({
-                    ...imported,
-                    brand: imported.brand ?? {
-                      ...DEFAULT_BRAND_PROFILE,
-                      colors: { ...DEFAULT_BRAND_PROFILE.colors },
-                    },
-                  })
-                }
-                onLaunchActivity={(act, queue, pres) => handleStartActivity(act, queue, Boolean(pres))}
-                onOpenAbout={() => navigateChildRoute('about')}
-                onOpenFamily={() => setRoute('family')}
-                onGoHome={() => {
-                  setAdultUnlocked(false);
-                  navigateChildRoute('home');
-                }}
-              />
-            ) : (
-              <FamilyCornerView
-                brand={brand}
-                activeChild={activeChild}
-                allActivities={allActivities}
-                onStartActivity={(act) => handleStartActivity(act, [act], false)}
-                onOpenAbout={() => navigateChildRoute('about')}
-                onGoHome={() => {
-                  setAdultUnlocked(false);
-                  navigateChildRoute('home');
-                }}
-              />
-            )}
-          </main>
-        </>
+        /* INTERFACE 4: KHÔNG GIAN GIA ĐÌNH CÙNG BÉ */
+        familyLinkedChildren.length === 0 || familyForceGate ? (
+          <SpaceAccessGate
+            targetSpace="family"
+            brand={brand}
+            authUser={authUser}
+            authLoading={authLoading}
+            authorizedChildren={[]}
+            localPairingChildLookup={localPairingChildLookup}
+            onSignInGoogle={handleSignInGoogle}
+            onRedeemPairingCode={handleRedeemPairingCode}
+            onEnterChildLinked={() => {}}
+            onEnterChildGuest={() => {}}
+            onEnterTeacherOfflineLocal={() => {}}
+            onEnterFamilyLocalChild={(cid) => {
+              setFamilyLinkedChildIds((prev) =>
+                prev.includes(cid) ? prev : [...prev, cid]
+              );
+              setFamilySelectedChildId(cid);
+              setFamilyForceGate(false);
+            }}
+            onBackWelcome={() => {
+              setFamilyForceGate(false);
+              setActiveSpace('welcome');
+            }}
+            onOpenAbout={() => setActiveSpace('about')}
+          />
+        ) : (
+          <FamilyCornerView
+            brand={brand}
+            authUser={authUser}
+            linkedChildren={familyLinkedChildren}
+            selectedChildId={familySelectedChildId || familyLinkedChildren[0]?.id || ''}
+            onSelectChild={setFamilySelectedChildId}
+            allActivities={allActivities}
+            assignments={state.assignments}
+            sharedObservations={state.observations.filter((o) => o.sharedWithFamily)}
+            messages={state.messages}
+            familyLogs={state.familyLogs}
+            sharedArtworks={state.artworks.filter((a) => a.sharedWithFamily !== false)}
+            onStartActivityForChild={(act, asg) =>
+              handleStartActivity(act, [act], {
+                presentation: false,
+                assignment: asg,
+                returnSpace: 'family',
+              })
+            }
+            onSendFamilyMessage={handleSendFamilyMessage}
+            onLogFamilyHomeActivity={handleLogFamilyHomeActivity}
+            onLinkAnotherCode={() => setFamilyForceGate(true)}
+            onOpenAbout={() => setActiveSpace('about')}
+            onExitSpace={() => {
+              stopSpeaking();
+              setFamilyForceGate(false);
+              setActiveSpace('welcome');
+            }}
+          />
+        )
       )}
-
-      {/* Adult Gate Modal for Teacher & Family Zones */}
-      <AdultGateModal
-        open={pendingAdultRoute !== null}
-        targetName={
-          pendingAdultRoute === 'teacher' ? brand.teacherCornerName : 'Gia đình cùng bé'
-        }
-        onSuccess={() => {
-          const next = pendingAdultRoute;
-          setPendingAdultRoute(null);
-          setAdultUnlocked(true);
-          if (next) setRoute(next);
-        }}
-        onClose={() => setPendingAdultRoute(null)}
-      />
 
       {/* Inclusive Education Settings Drawer */}
       <InclusiveDrawer
@@ -735,5 +1287,13 @@ export default function App() {
         }}
       />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <FirebaseErrorBoundary>
+      <AppContent />
+    </FirebaseErrorBoundary>
   );
 }

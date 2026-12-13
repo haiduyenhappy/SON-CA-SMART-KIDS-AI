@@ -9,9 +9,15 @@ export const GENERATED_ASSETS = {
   stemLab: '/src/assets/images/stem_lab_scene_1797094334139.jpg',
   worldMath: '/src/assets/images/world_math_3d_1797122704197.jpg',
   worldLanguage: '/src/assets/images/world_language_3d_1797122708948.jpg',
+  worldLogicMaze: '/src/assets/images/world_logic_maze_3d_1797136999917.jpg',
+  worldEncyclopedia: '/src/assets/images/world_encyclopedia_3d_1797137004627.jpg',
   worldArt: '/src/assets/images/world_art_3d_1797122704558.jpg',
+  worldMemory: '/src/assets/images/world_memory_garden_3d_1797137009982.jpg',
+  worldEnglish: '/src/assets/images/world_english_balloon_3d_1797137008389.jpg',
   worldRobot: '/src/assets/images/world_robot_3d_1797122704293.jpg',
+  worldGrade1: '/src/assets/images/world_grade1_backpack_3d_1797137006018.jpg',
   worldAdventure: '/src/assets/images/world_adventure_3d_1797122705902.jpg',
+  welcomeFamilyReading: '/src/assets/images/welcome_family_reading_3d_1797137009905.jpg',
 } as const;
 
 export const WORLDS: WorldMeta[] = [
@@ -55,6 +61,7 @@ export const WORLDS: WorldMeta[] = [
     borderSoft: 'border-[#E9D5FF]',
     accentBg: 'bg-[#9333EA]',
     accentText: 'text-[#7E22CE]',
+    bannerImage: GENERATED_ASSETS.worldLogicMaze,
   },
   {
     id: 4,
@@ -82,6 +89,7 @@ export const WORLDS: WorldMeta[] = [
     borderSoft: 'border-[#A5F3FC]',
     accentBg: 'bg-[#0891B2]',
     accentText: 'text-[#0E7490]',
+    bannerImage: GENERATED_ASSETS.worldEncyclopedia,
   },
   {
     id: 6,
@@ -123,6 +131,7 @@ export const WORLDS: WorldMeta[] = [
     borderSoft: 'border-[#D9F99D]',
     accentBg: 'bg-[#65A30D]',
     accentText: 'text-[#4D7C0F]',
+    bannerImage: GENERATED_ASSETS.worldMemory,
   },
   {
     id: 9,
@@ -136,6 +145,7 @@ export const WORLDS: WorldMeta[] = [
     borderSoft: 'border-[#BFDBFE]',
     accentBg: 'bg-[#2563EB]',
     accentText: 'text-[#1D4ED8]',
+    bannerImage: GENERATED_ASSETS.worldEnglish,
   },
   {
     id: 10,
@@ -163,6 +173,7 @@ export const WORLDS: WorldMeta[] = [
     borderSoft: 'border-[#FBCFE8]',
     accentBg: 'bg-[#DB2777]',
     accentText: 'text-[#BE185D]',
+    bannerImage: GENERATED_ASSETS.worldGrade1,
   },
   {
     id: 12,

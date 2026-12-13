@@ -4,6 +4,14 @@ export type DifficultyLevel = 'lam_quen' | 'kham_pha' | 'thu_suc';
 
 export type WorldId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
+export type ActiveSpace = 'welcome' | 'child' | 'teacher' | 'family' | 'about';
+
+export type ChildSessionMode = 'linked' | 'guest';
+
+export type AssignmentStatus = 'chua_kham_pha' | 'dang_kham_pha' | 'da_kham_pha';
+
+export type AssessmentLevel = 'can_ho_tro' | 'dang_tien_bo' | 'tu_thuc_hien';
+
 export type DevDomain =
   | 'toan_hoc'
   | 'ngon_ngu'
@@ -11,6 +19,16 @@ export type DevDomain =
   | 'kham_pha_khoa_hoc'
   | 'nghe_thuat'
   | 'ky_nang_lop_mot';
+
+export type DevelopmentalArea8 =
+  | 'nhan_thuc_toan_hoc'
+  | 'phat_trien_ngon_ngu'
+  | 'tu_duy_logic'
+  | 'kha_nang_quan_sat'
+  | 'kha_nang_ghi_nho'
+  | 'kham_pha_khoa_hoc'
+  | 'kha_nang_sang_tao'
+  | 'tu_duy_trinh_tu_giai_quyet_van_de';
 
 export type SonCaMood =
   | 'chao'
@@ -74,18 +92,18 @@ export interface BrandProfile {
 }
 
 export type InteractionType =
-  | 'tap_select' // 1. Chạm chọn hình ảnh / 9. Nghe & chọn / 10. Khác biệt / 11. Che khuất
-  | 'touch_count' // 18. Chạm và đếm từng đối tượng / 19. Thêm hoặc bớt đồ vật
-  | 'match_pairs' // 3. Nối các cặp tương ứng
-  | 'sort_classify' // 2. Kéo thả đối tượng / 6. Phân loại đồ vật
-  | 'sequence_order' // 7. Sắp xếp theo trình tự / 8. Hoàn thành quy luật
-  | 'memory_game' // 4. Lật thẻ ghi nhớ / Ghi nhớ vị trí / Chuỗi hình ảnh & âm thanh
-  | 'stem_lab' // 15. Tương tác với mô phỏng khoa học (5 bước)
-  | 'storybook' // 17. Kể chuyện theo tranh tương tác
-  | 'art_studio' // 13. Tô màu / 14. Vẽ tự do / Ghép hình học / Nét cơ bản / Nhạc cụ
-  | 'robot_grid' // 16. Điều khiển robot không cần viết mã
-  | 'maze_path' // 12. Tìm đường trong mê cung
-  | 'hotspot_explore'; // 20. Khám phá tranh có điểm tương tác
+  | 'tap_select'
+  | 'touch_count'
+  | 'match_pairs'
+  | 'sort_classify'
+  | 'sequence_order'
+  | 'memory_game'
+  | 'stem_lab'
+  | 'storybook'
+  | 'art_studio'
+  | 'robot_grid'
+  | 'maze_path'
+  | 'hotspot_explore';
 
 export interface VisualOption {
   id: string;
@@ -118,9 +136,9 @@ export interface TouchCountPayload {
   itemName: string;
   sceneLabel: string;
   targetCount: number;
-  initialCount?: number; // for add_remove
-  totalDisplayed?: number; // for count_items (e.g., harvest targetCount apples from tree or count all)
-  actionVerb: string; // e.g., "hái táo", "cho thỏ ăn cà rốt", "đếm chú cá"
+  initialCount?: number;
+  totalDisplayed?: number;
+  actionVerb: string;
 }
 
 export interface MatchPairItem {
@@ -201,7 +219,7 @@ export interface StemLabPayload {
     id: string;
     label: string;
     emoji: string;
-    property: string; // e.g. 'float' | 'sink', 'attract' | 'repel', 'dissolve' | 'stay', etc.
+    property: string;
     explanation: string;
   }[];
   sharePrompt: string;
@@ -274,7 +292,7 @@ export interface HotspotPoint {
 export interface HotspotExplorePayload {
   kind: 'hotspot_explore';
   sceneTitle: string;
-  sceneBackdrop: string; // pastel CSS gradient or image path
+  sceneBackdrop: string;
   hotspots: HotspotPoint[];
   checkQuestion: string;
   checkOptions: VisualOption[];
@@ -308,7 +326,7 @@ export interface ActivityItem {
   hintText: string;
   encouragementText: string;
   offlineExtension: string;
-  adventureGroupId?: string; // for World 12 multi-stage adventures
+  adventureGroupId?: string;
   adventureStageNumber?: number;
   isCustom?: boolean;
   authorName?: string;
@@ -342,6 +360,33 @@ export interface GardenItem {
   yPercent: number;
 }
 
+export interface ActivitySessionEvent {
+  type: 'start' | 'attempt' | 'hint' | 'pause' | 'resume' | 'complete' | 'artwork_saved';
+  at: string;
+  detail: string;
+}
+
+export interface ActivitySessionRecord {
+  id: string;
+  childId: string;
+  teacherUid?: string;
+  assignmentId?: string;
+  activityId: string;
+  activityTitle: string;
+  worldId: WorldId;
+  domain: DevDomain;
+  source: 'assigned' | 'self_selected';
+  status: 'in_progress' | 'completed' | 'paused';
+  attempts: number;
+  hintsUsed: number;
+  independenceLevel: AssessmentLevel;
+  durationSec: number;
+  events: ActivitySessionEvent[];
+  startedAt: string;
+  completedAt?: string;
+  updatedAt: string;
+}
+
 export interface ActivityRecord {
   id: string;
   activityId: string;
@@ -352,6 +397,9 @@ export interface ActivityRecord {
   attempts: number;
   usedHint: boolean;
   supportLevel: 'tu_thuc_hien' | 'co_goi_y' | 'cung_co_kham_pha';
+  assignmentId?: string;
+  source?: 'assigned' | 'self_selected';
+  durationSec?: number;
 }
 
 export interface ArtworkItem {
@@ -360,29 +408,130 @@ export interface ArtworkItem {
   dataUrl: string;
   createdAt: string;
   childId: string;
+  teacherUid?: string;
+  activityId?: string;
+  sharedWithFamily?: boolean;
 }
 
 export interface TeacherObservation {
   id: string;
   childId: string;
+  teacherUid?: string;
   date: string;
   domain: DevDomain;
   context: 'tren_man_hinh' | 'hoat_dong_thuc_te';
+  level?: AssessmentLevel;
   note: string;
+  strengths?: string;
+  practiceAreas?: string;
+  interestNote?: string;
+  cooperationNote?: string;
+  persistenceNote?: string;
   nextSuggestion: string;
+  artworkId?: string;
+  sharedWithFamily?: boolean;
+  createdAt?: string;
+}
+
+export interface AssignedActivity {
+  id: string;
+  batchId?: string;
+  teacherUid?: string;
+  childId: string;
+  targetScope: 'class' | 'group' | 'child';
+  groupName?: string;
+  activityId: string;
+  activityTitle: string;
+  worldId: WorldId;
+  topic: string;
+  teacherNote: string;
+  startDate: string;
+  recommendedWindow: string;
+  orderIndex: number;
+  status: AssignmentStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PairingCodeRecord {
+  code: string;
+  childId: string;
+  childNickname: string;
+  childAvatar: string;
+  ageGroup: AgeGroup;
+  className: string;
+  teacherUid: string;
+  teacherName: string;
+  revoked: boolean;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface CaregiverLinkRecord {
+  id: string;
+  parentUid: string;
+  parentName: string;
+  parentEmail: string;
+  childId: string;
+  teacherUid: string;
+  pairingCode: string;
+  relationship: string;
+  revoked: boolean;
+  createdAt: string;
+}
+
+export type FamilyMessageCategory =
+  | 'loi_nhan_yeu_thuong'
+  | 'dieu_be_da_lam_duoc'
+  | 'goi_y_tai_nha'
+  | 'hoat_dong_cung_gia_dinh'
+  | 'loi_dong_vien'
+  | 'trao_doi_tien_bo'
+  | 'chia_se_tu_gia_dinh';
+
+export interface FamilyMessageRecord {
+  id: string;
+  teacherUid?: string;
+  childId: string;
+  senderRole: 'teacher' | 'family';
+  senderUid?: string;
+  senderName: string;
+  category: FamilyMessageCategory;
+  content: string;
+  relatedActivityId?: string;
+  readByRecipient: boolean;
+  createdAt: string;
+}
+
+export interface FamilyHomeLogRecord {
+  id: string;
+  teacherUid?: string;
+  childId: string;
+  parentUid?: string;
+  parentName: string;
+  activityTitle: string;
+  worldId?: WorldId;
+  completedAtHome: boolean;
+  reflectionNote: string;
+  createdAt: string;
 }
 
 export interface ChildProfile {
   id: string;
+  teacherUid?: string;
   name: string;
   avatarEmoji: string;
   ageGroup: AgeGroup;
+  className?: string;
+  groupName?: string;
+  archived?: boolean;
   preferredLevel: DifficultyLevel;
   autoAdaptLevel: boolean;
   records: ActivityRecord[];
   garden: GardenItem[];
   teacherNoteForFamily: string;
   isSample?: boolean;
+  createdAt?: string;
 }
 
 export interface ActivityPlaylist {
@@ -399,7 +548,7 @@ export interface InclusiveSettings {
   largeVisuals: boolean;
   fewerOptions: boolean;
   reduceMotion: boolean;
-  speechRate: number; // 0.75 (chậm), 0.92 (vừa), 1.08 (nhanh)
+  speechRate: number;
   soundEnabled: boolean;
   musicEffectsEnabled: boolean;
   iconPriorityMode: boolean;
@@ -408,7 +557,7 @@ export interface InclusiveSettings {
 
 export interface TeacherSettings {
   showEnglishWorld: boolean;
-  screenTimeReminderMinutes: number; // 10, 15, 20, 30
+  screenTimeReminderMinutes: number;
   favoriteActivityIds: string[];
 }
 
@@ -419,6 +568,12 @@ export interface AppState {
   observations: TeacherObservation[];
   customActivities: ActivityItem[];
   playlists: ActivityPlaylist[];
+  assignments: AssignedActivity[];
+  sessions: ActivitySessionRecord[];
+  pairingCodes: PairingCodeRecord[];
+  caregiverLinks: CaregiverLinkRecord[];
+  messages: FamilyMessageRecord[];
+  familyLogs: FamilyHomeLogRecord[];
   inclusive: InclusiveSettings;
   teacherSettings: TeacherSettings;
   brand: BrandProfile;

@@ -1,27 +1,42 @@
-import React from 'react';
-import { ArrowRight, Sparkles, Volume2 } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { motion } from 'motion/react';
+import { ArrowRight, BookOpen, Compass, HeartHandshake, Volume2, VolumeX } from 'lucide-react';
 import type { BrandProfile, InclusiveSettings } from '../types/app';
+import { GENERATED_ASSETS } from '../data/worlds';
+import { speakText, stopSpeaking } from '../utils/audio';
 import { SonCaLogo } from './SonCaLogo';
 import { SonCaMascot } from './SonCaMascot';
-import { TeacherCompanion } from './TeacherCompanion';
-import { playTapSound, speakText, stopSpeaking } from '../utils/audio';
+import { BrandFooter } from './BrandFooter';
 
 interface WelcomeScreenProps {
   brand: BrandProfile;
   inclusive: InclusiveSettings;
-  onStartExplore: () => void;
-  onSkip: () => void;
+  onToggleSound: () => void;
+  onSelectSpace: (space: 'child' | 'teacher' | 'family') => void;
+  onOpenAbout: () => void;
 }
+
+const WELCOME_GREETING =
+  'Xin chào! Chào mừng đến với thế giới học tập của bé. Cùng cô Nhung và bạn Sơn Ca khám phá những điều kỳ diệu mỗi ngày nhé!';
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   brand,
   inclusive,
-  onStartExplore,
-  onSkip,
+  onToggleSound,
+  onSelectSpace,
+  onOpenAbout,
 }) => {
+  const spokenRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
+
   const handlePlayGreeting = () => {
-    playTapSound(inclusive.musicEffectsEnabled);
-    speakText(brand.greetingSpeech, {
+    spokenRef.current = true;
+    speakText(WELCOME_GREETING, {
       enabled: inclusive.soundEnabled,
       rate: inclusive.speechRate,
       tone: 'greeting',
@@ -29,120 +44,187 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
     });
   };
 
-  const handleEnter = () => {
-    playTapSound(inclusive.musicEffectsEnabled);
-    stopSpeaking();
-    onStartExplore();
-  };
-
-  const handleQuickSkip = () => {
-    stopSpeaking();
-    onSkip();
-  };
+  const spaceCards = [
+    {
+      id: 'child' as const,
+      title: 'BÉ CÙNG KHÁM PHÁ',
+      subtitle: 'Học vui – Khám phá – Sáng tạo',
+      cta: 'Vào thế giới của bé',
+      image: GENERATED_ASSETS.worldAdventure,
+      icon: Compass,
+      borderColor: 'border-[#7DD3FC]',
+      badgeBg: 'bg-[#E0F2FE] text-[#0369A1]',
+      btnBg: 'bg-[#0284C7] hover:bg-[#0369A1]',
+      ringColor: 'hover:border-[#0284C7]',
+    },
+    {
+      id: 'teacher' as const,
+      title: 'GÓC HỌC LIỆU CỦA CÔ NHUNG',
+      subtitle: 'Cô sáng tạo – Cô đồng hành – Cô ghi nhận',
+      cta: 'Vào góc của cô',
+      image: GENERATED_ASSETS.storyForest,
+      icon: BookOpen,
+      borderColor: 'border-[#99D6CE]',
+      badgeBg: 'bg-[#E6F7F5] text-[#21635B]',
+      btnBg: 'bg-[#328A80] hover:bg-[#246E66]',
+      ringColor: 'hover:border-[#328A80]',
+    },
+    {
+      id: 'family' as const,
+      title: 'GIA ĐÌNH CÙNG BÉ',
+      subtitle: 'Thấu hiểu – Yêu thương – Cùng bé lớn khôn',
+      cta: 'Vào góc gia đình',
+      image: GENERATED_ASSETS.welcomeFamilyReading,
+      icon: HeartHandshake,
+      borderColor: 'border-[#FDBA74]',
+      badgeBg: 'bg-[#FFF3E0] text-[#B45309]',
+      btnBg: 'bg-[#EA580C] hover:bg-[#C2410C]',
+      ringColor: 'hover:border-[#EA580C]',
+    },
+  ];
 
   return (
-    <div className="min-h-screen relative z-20 flex items-center justify-center px-4 py-6 sm:py-10">
-      <div className="w-full max-w-4xl toy-surface rounded-[36px] p-6 sm:p-10 relative overflow-hidden border-[3px] border-white">
-        {/* Soft brand-colored corner glow accents */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -left-24 w-64 h-64 rounded-full bg-[#328A80]/12 blur-2xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -right-24 w-64 h-64 rounded-full bg-[#F5C76B]/22 blur-2xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-10 right-12 w-40 h-40 rounded-full bg-[#F4B6C5]/18 blur-2xl"
-        />
+    <div className="min-h-screen relative flex flex-col justify-between overflow-x-hidden">
+      {/* Soft magical learning village backdrop */}
+      <div
+        className="fixed inset-0 -z-10 bg-cover bg-center opacity-22 pointer-events-none"
+        style={{ backgroundImage: `url(${GENERATED_ASSETS.villageHero})` }}
+        aria-hidden="true"
+      />
+      <div
+        className="fixed inset-0 -z-10 bg-gradient-to-b from-[#FFFDF8]/90 via-[#F8FCFB]/88 to-[#FFF9EE]/95 pointer-events-none"
+        aria-hidden="true"
+      />
 
-        {/* Top Row: Quick Skip Button */}
-        <div className="relative flex items-center justify-between gap-3 mb-5">
-          <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#256F67]">
-            <Sparkles className="w-4 h-4 text-[#D4952E]" />
-            <span>Ngôi làng học tập kỳ diệu</span>
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-6 flex-1 flex flex-col justify-between gap-6">
+        {/* Top Brand Bar */}
+        <header className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <SonCaLogo size="md" customLogoDataUrl={brand.customLogoDataUrl} />
+            <div>
+              <h1 className="font-display font-bold text-xl sm:text-2xl text-[#21635B] tracking-tight leading-tight">
+                {brand.appName}
+              </h1>
+              <p className="text-xs sm:text-sm font-bold text-[#B47412]">
+                {brand.appVietnameseTitle} · {brand.tagline}
+              </p>
+            </div>
           </div>
+
           <button
             type="button"
-            onClick={handleQuickSkip}
-            className="text-xs sm:text-sm font-bold text-[#64748B] hover:text-[#256F67] underline underline-offset-4 cursor-pointer px-2 py-1"
+            onClick={onToggleSound}
+            className="toy-btn-soft inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-[#21635B] cursor-pointer shrink-0"
+            aria-label={inclusive.soundEnabled ? 'Tắt giọng đọc' : 'Bật giọng đọc'}
           >
-            Bỏ qua màn hình chào mừng
+            {inclusive.soundEnabled ? (
+              <>
+                <Volume2 className="w-4 h-4 text-[#328A80]" />
+                <span className="hidden sm:inline">Đang bật tiếng</span>
+              </>
+            ) : (
+              <>
+                <VolumeX className="w-4 h-4 text-[#94A3B8]" />
+                <span className="hidden sm:inline">Đang tắt tiếng</span>
+              </>
+            )}
           </button>
-        </div>
+        </header>
 
-        {/* Center Identity Header */}
-        <div className="relative text-center space-y-3 mb-6 sm:mb-8">
-          <div className="flex justify-center">
-            <SonCaLogo
-              size="xl"
-              customLogoDataUrl={brand.customLogoDataUrl}
-              className="drop-shadow-md"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <h1 className="text-2xl sm:text-4xl font-display font-bold text-[#21635B] tracking-tight">
-              {brand.appName}
-            </h1>
-            <p className="text-lg sm:text-2xl font-display font-bold text-[#B47412]">
-              {brand.appVietnameseTitle}
-            </p>
-            <p className="text-sm sm:text-base font-bold text-[#328A80]">
-              {brand.tagline}
-            </p>
-          </div>
-
-          {/* Exact Author, School & Locality Attribution */}
-          <div className="pt-2 space-y-0.5 text-xs sm:text-sm font-bold text-[#475569]">
-            <p>Kiến tạo bởi cô {brand.authorShortName}.</p>
-            <p>{brand.schoolName}.</p>
-            <p>{brand.locality}.</p>
-          </div>
-        </div>
-
-        {/* Chim Sơn Ca Waving + Speech Card */}
-        <div className="relative bg-gradient-to-br from-[#FFF5E1] via-white to-[#EAF7F5] border-2 border-[#328A80]/20 rounded-[28px] p-4 sm:p-6 mb-6 space-y-4">
-          <SonCaMascot
-            mood="chao"
-            message={`“${brand.greetingSpeech}”`}
-            onSpeak={handlePlayGreeting}
-            size="lg"
-            reduceMotion={inclusive.reduceMotion}
-            customMascotDataUrl={brand.customMascotDataUrl}
-            compact
-          />
-
-          <div className="pt-3 border-t border-[#F5C76B]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <TeacherCompanion brand={brand} size="sm" compact />
+        {/* Centerpiece: Chim Sơn Ca Greeting + 3 Space Entry Cards */}
+        <section className="space-y-6 my-auto">
+          {/* Mascot Greeting Banner */}
+          <div className="bg-white/90 backdrop-blur-md rounded-[30px] border-2 border-[#E5DFD2] p-4 sm:p-5 shadow-[0_14px_34px_-16px_rgba(33,99,91,0.18)] flex flex-col sm:flex-row items-center gap-4">
+            <div className="shrink-0">
+              <SonCaMascot
+                mood="chao"
+                size="md"
+                reduceMotion={inclusive.reduceMotion}
+                customMascotDataUrl={brand.customMascotDataUrl}
+                onSpeak={handlePlayGreeting}
+              />
+            </div>
+            <div className="flex-1 text-center sm:text-left space-y-1.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#328A80]">
+                Linh vật Sơn Ca gửi lời chào
+              </p>
+              <p className="font-display font-bold text-base sm:text-lg text-[#1E293B] leading-snug">
+                “{WELCOME_GREETING}”
+              </p>
+            </div>
             <button
               type="button"
               onClick={handlePlayGreeting}
-              className="toy-btn-warm min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-2xl text-[#6E450A] font-display font-bold text-sm cursor-pointer whitespace-nowrap"
+              className="toy-btn-soft inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-display font-bold text-[#21635B] cursor-pointer shrink-0"
             >
-              <Volume2 className="w-4 h-4 shrink-0" />
-              Nghe lời chào của Sơn Ca
+              <Volume2 className="w-4 h-4 text-[#328A80]" />
+              Nghe lời chào
             </button>
           </div>
-        </div>
 
-        {/* Primary CTA */}
-        <div className="relative flex flex-col sm:flex-row items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={handleEnter}
-            className="toy-btn-primary w-full sm:w-auto min-h-[60px] inline-flex items-center justify-center gap-3 px-9 py-4 rounded-2xl text-white font-display font-bold text-xl sm:text-2xl cursor-pointer whitespace-nowrap"
-          >
-            <span>Bé bắt đầu khám phá</span>
-            <ArrowRight className="w-6 h-6 shrink-0" />
-          </button>
-        </div>
+          {/* 3 Prominent Space Selection Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-6">
+            {spaceCards.map((card, idx) => {
+              const Icon = card.icon;
+              return (
+                <motion.button
+                  key={card.id}
+                  type="button"
+                  initial={inclusive.reduceMotion ? false : { opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.08, duration: 0.35 }}
+                  whileHover={inclusive.reduceMotion ? undefined : { y: -6 }}
+                  whileTap={inclusive.reduceMotion ? undefined : { scale: 0.985 }}
+                  onClick={() => {
+                    stopSpeaking();
+                    onSelectSpace(card.id);
+                  }}
+                  className={`group text-left bg-white rounded-[32px] border-2 ${card.borderColor} ${card.ringColor} overflow-hidden shadow-[0_18px_40px_-20px_rgba(30,41,59,0.22)] hover:shadow-[0_24px_48px_-18px_rgba(30,41,59,0.28)] transition-all flex flex-col cursor-pointer`}
+                >
+                  <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-[#F8FAFC]">
+                    <img
+                      src={card.image}
+                      alt={card.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent" />
+                    <div
+                      className={`absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-sm ${card.badgeBg}`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {card.id === 'child'
+                        ? 'Dành cho bé'
+                        : card.id === 'teacher'
+                        ? 'Dành cho cô giáo'
+                        : 'Dành cho ba mẹ'}
+                    </div>
+                  </div>
 
-        {/* Educational Philosophy */}
-        <p className="relative text-center text-xs sm:text-sm font-semibold text-[#64748B] mt-6">
-          {brand.philosophy}
-        </p>
+                  <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <h2 className="font-display font-bold text-lg sm:text-xl text-[#1E293B] leading-snug">
+                        {card.title}
+                      </h2>
+                      <p className="text-sm font-semibold text-[#475569]">
+                        {card.subtitle}
+                      </p>
+                    </div>
+
+                    <div
+                      className={`w-full py-3 px-4 rounded-2xl text-white font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors ${card.btnBg}`}
+                    >
+                      <span>{card.cta}</span>
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                    </div>
+                  </div>
+                </motion.button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Unified Official Footer */}
+        <BrandFooter brand={brand} onOpenAbout={onOpenAbout} />
       </div>
     </div>
   );

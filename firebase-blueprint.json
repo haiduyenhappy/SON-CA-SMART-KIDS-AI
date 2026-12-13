@@ -1,0 +1,279 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated teacher or parent profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["teacher", "parent"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "ChildProfileDoc": {
+      "title": "ChildProfileDoc",
+      "description": "Preschool child profile belonging to a teacher classroom.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "teacherUid": { "type": "string" },
+        "nickname": { "type": "string" },
+        "avatarIcon": { "type": "string" },
+        "ageGroup": { "type": "string", "enum": ["3-4", "4-5", "5-6"] },
+        "className": { "type": "string" },
+        "groupName": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "stars": { "type": "integer" },
+        "completedActivityIds": { "type": "array", "items": { "type": "string" } },
+        "badges": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "teacherUid", "nickname", "ageGroup", "archived", "createdAt"]
+    },
+    "PairingCode": {
+      "title": "PairingCode",
+      "description": "Teacher-issued time-limited, revocable code linking a verified family member to a single child.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "childId": { "type": "string" },
+        "childNickname": { "type": "string" },
+        "childAvatar": { "type": "string" },
+        "ageGroup": { "type": "string" },
+        "className": { "type": "string" },
+        "teacherUid": { "type": "string" },
+        "teacherName": { "type": "string" },
+        "revoked": { "type": "boolean" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "childId", "teacherUid", "revoked", "expiresAt", "createdAt"]
+    },
+    "CaregiverLink": {
+      "title": "CaregiverLink",
+      "description": "Verified caregiver-to-child access binding created from a valid pairing code.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "parentUid": { "type": "string" },
+        "parentName": { "type": "string" },
+        "parentEmail": { "type": "string" },
+        "childId": { "type": "string" },
+        "teacherUid": { "type": "string" },
+        "pairingCode": { "type": "string" },
+        "relationship": { "type": "string" },
+        "revoked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "parentUid", "childId", "teacherUid", "pairingCode", "revoked", "createdAt"]
+    },
+    "CustomMaterial": {
+      "title": "CustomMaterial",
+      "description": "Teacher-designed interactive learning activity.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "teacherUid": { "type": "string" },
+        "title": { "type": "string" },
+        "worldId": { "type": "string" },
+        "ageGroup": { "type": "string" },
+        "activityDataJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "teacherUid", "title", "worldId", "activityDataJson", "createdAt"]
+    },
+    "Assignment": {
+      "title": "Assignment",
+      "description": "Real teacher-prepared learning activity assigned to a child.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "batchId": { "type": "string" },
+        "teacherUid": { "type": "string" },
+        "childId": { "type": "string" },
+        "targetScope": { "type": "string", "enum": ["class", "group", "child"] },
+        "activityId": { "type": "string" },
+        "activityTitle": { "type": "string" },
+        "worldId": { "type": "string" },
+        "topic": { "type": "string" },
+        "teacherNote": { "type": "string" },
+        "startDate": { "type": "string" },
+        "recommendedWindow": { "type": "string" },
+        "orderIndex": { "type": "integer" },
+        "status": { "type": "string", "enum": ["chua_kham_pha", "dang_kham_pha", "da_kham_pha"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "teacherUid", "childId", "activityId", "activityTitle", "worldId", "status", "createdAt"]
+    },
+    "ActivitySession": {
+      "title": "ActivitySession",
+      "description": "Real-time activity participation log and step timeline for a child.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "teacherUid": { "type": "string" },
+        "childId": { "type": "string" },
+        "assignmentId": { "type": "string" },
+        "activityId": { "type": "string" },
+        "activityTitle": { "type": "string" },
+        "worldId": { "type": "string" },
+        "domain": { "type": "string" },
+        "source": { "type": "string", "enum": ["assigned", "self_selected"] },
+        "status": { "type": "string", "enum": ["in_progress", "completed", "paused"] },
+        "attempts": { "type": "integer" },
+        "hintsUsed": { "type": "integer" },
+        "independenceLevel": { "type": "string", "enum": ["can_ho_tro", "dang_tien_bo", "tu_thuc_hien"] },
+        "durationSec": { "type": "integer" },
+        "events": { "type": "array" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "teacherUid", "childId", "activityId", "worldId", "source", "status", "startedAt"]
+    },
+    "TeacherObservationDoc": {
+      "title": "TeacherObservationDoc",
+      "description": "Pedagogical observation recorded by the teacher with explicit family-sharing flag.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "teacherUid": { "type": "string" },
+        "childId": { "type": "string" },
+        "date": { "type": "string" },
+        "level": { "type": "string", "enum": ["can_ho_tro", "dang_tien_bo", "tu_thuc_hien"] },
+        "domain": { "type": "string" },
+        "strengths": { "type": "string" },
+        "practiceAreas": { "type": "string" },
+        "interestNote": { "type": "string" },
+        "cooperationNote": { "type": "string" },
+        "persistenceNote": { "type": "string" },
+        "nextSuggestion": { "type": "string" },
+        "artworkId": { "type": "string" },
+        "sharedWithFamily": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "teacherUid", "childId", "level", "domain", "sharedWithFamily", "createdAt"]
+    },
+    "FamilyMessage": {
+      "title": "FamilyMessage",
+      "description": "Private 1:1 message between teacher and a child's verified family.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "teacherUid": { "type": "string" },
+        "childId": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["teacher", "family"] },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "category": { "type": "string" },
+        "content": { "type": "string" },
+        "readByRecipient": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "teacherUid", "childId", "senderRole", "senderUid", "content", "createdAt"]
+    },
+    "FamilyHomeLog": {
+      "title": "FamilyHomeLog",
+      "description": "Record of an offscreen home activity completed by family and child together.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "teacherUid": { "type": "string" },
+        "childId": { "type": "string" },
+        "parentUid": { "type": "string" },
+        "parentName": { "type": "string" },
+        "activityTitle": { "type": "string" },
+        "worldId": { "type": "string" },
+        "completedAtHome": { "type": "boolean" },
+        "reflectionNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "teacherUid", "childId", "parentUid", "activityTitle", "completedAtHome", "createdAt"]
+    },
+    "ChildArtworkDoc": {
+      "title": "ChildArtworkDoc",
+      "description": "Creative drawing or artwork made by a child.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "teacherUid": { "type": "string" },
+        "childId": { "type": "string" },
+        "title": { "type": "string" },
+        "activityId": { "type": "string" },
+        "dataUrl": { "type": "string" },
+        "sharedWithFamily": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "teacherUid", "childId", "title", "dataUrl", "sharedWithFamily", "createdAt"]
+    },
+    "BrandConfigDoc": {
+      "title": "BrandConfigDoc",
+      "description": "Teacher brand configuration for SON CA SMART KIDS AI.",
+      "type": "object",
+      "properties": {
+        "teacherUid": { "type": "string" },
+        "configJson": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teacherUid", "configJson", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile documents."
+    },
+    "/children/{childId}": {
+      "schema": { "$ref": "#/entities/ChildProfileDoc" },
+      "description": "Child profiles managed by their teacher."
+    },
+    "/pairingCodes/{code}": {
+      "schema": { "$ref": "#/entities/PairingCode" },
+      "description": "Time-limited revocable pairing codes issued by teachers."
+    },
+    "/caregiverLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/CaregiverLink" },
+      "description": "Verified caregiver-to-child links keyed as {parentUid}_{childId}."
+    },
+    "/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/CustomMaterial" },
+      "description": "Teacher-designed custom learning materials."
+    },
+    "/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/Assignment" },
+      "description": "Teacher-assigned learning activities per child."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ActivitySession" },
+      "description": "Child learning session records and event timelines."
+    },
+    "/observations/{observationId}": {
+      "schema": { "$ref": "#/entities/TeacherObservationDoc" },
+      "description": "Teacher observations with explicit sharedWithFamily visibility gate."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/FamilyMessage" },
+      "description": "Private 1:1 teacher and family messages."
+    },
+    "/familyLogs/{logId}": {
+      "schema": { "$ref": "#/entities/FamilyHomeLog" },
+      "description": "Home activity completion logs and reflections from families."
+    },
+    "/artworks/{artworkId}": {
+      "schema": { "$ref": "#/entities/ChildArtworkDoc" },
+      "description": "Child creative products stored independently to avoid bloating profile docs."
+    },
+    "/brandConfigs/{teacherUid}": {
+      "schema": { "$ref": "#/entities/BrandConfigDoc" },
+      "description": "Per-teacher brand customization settings."
+    }
+  }
+}

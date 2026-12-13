@@ -16,22 +16,16 @@ export const BrandFooter: React.FC<BrandFooterProps> = ({
 }) => {
   if (compact) {
     return (
-      <footer className="text-center text-xs font-semibold text-[#64748B] pt-4 pb-6 border-t border-[#E5DFD2] space-y-1">
-        <p className="font-bold text-[#256F67]">
-          {brand.appName} · {brand.tagline}
-        </p>
-        <p>
-          Ý tưởng và thiết kế sư phạm: {brand.authorShortName}. · {brand.schoolName}. · {brand.locality}.
-        </p>
-        <p>© {brand.year} – {brand.authorShortName}.</p>
+      <footer className="text-center text-xs font-bold text-[#256F67] py-3 border-t border-[#E5DFD2]/80 bg-white/70">
+        {brand.appName} – {brand.authorTitleName}
       </footer>
     );
   }
 
   return (
-    <footer className="mt-8 pt-6 pb-8 border-t border-[#E5DFD2] bg-white/65 rounded-[28px] px-5 sm:px-8 no-print">
+    <footer className="mt-8 pt-6 pb-7 border-t border-[#E5DFD2] bg-white/80 backdrop-blur-sm rounded-[28px] px-5 sm:px-8 no-print">
       <div className="flex flex-col md:flex-row items-center md:items-start justify-between gap-5 text-center md:text-left">
-        <div className="flex flex-col sm:flex-row items-center gap-3.5">
+        <div className="flex flex-col sm:flex-row items-center gap-4">
           <SonCaLogo size="md" customLogoDataUrl={brand.customLogoDataUrl} />
           <div className="space-y-0.5">
             <p className="font-display font-bold text-base sm:text-lg text-[#21635B]">
@@ -40,39 +34,36 @@ export const BrandFooter: React.FC<BrandFooterProps> = ({
             <p className="text-xs sm:text-sm font-bold text-[#328A80]">
               {brand.tagline}
             </p>
-            <p className="text-xs font-semibold text-[#64748B]">
-              {brand.philosophy}
+            <p className="text-xs sm:text-sm font-semibold text-[#334155] pt-0.5">
+              Ý tưởng và thiết kế sư phạm: {brand.authorShortName}
             </p>
           </div>
         </div>
 
-        <div className="space-y-1 text-xs sm:text-sm font-semibold text-[#475569] md:text-right">
-          <p className="font-bold text-[#1E293B]">
-            Ý tưởng và thiết kế sư phạm: {brand.authorShortName}.
-          </p>
-          <p>{brand.schoolName}.</p>
-          <p>{brand.locality}.</p>
-          <p className="text-xs font-bold text-[#256F67] pt-0.5">
+        <div className="space-y-0.5 text-xs sm:text-sm font-semibold text-[#475569] md:text-right">
+          <p className="font-bold text-[#1E293B]">{brand.schoolName}</p>
+          <p>{brand.locality}</p>
+          <p className="text-xs font-bold text-[#256F67] pt-1">
             © {brand.year} – {brand.authorShortName}.
           </p>
         </div>
       </div>
 
-      <div className="mt-4 pt-4 border-t border-[#EFE7D8] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-semibold text-[#64748B]">
-        <span>
-          Hành trình và học liệu được lưu riêng tư ngay trên thiết bị · Không quảng cáo · Tôn trọng nhịp phát triển tự nhiên của từng bé
-        </span>
-        {onOpenAbout && (
+      {onOpenAbout && (
+        <div className="mt-4 pt-3.5 border-t border-[#EFE7D8] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-semibold text-[#64748B]">
+          <span>
+            {brand.philosophy}
+          </span>
           <button
             type="button"
             onClick={onOpenAbout}
             className="inline-flex items-center gap-1.5 text-[#256F67] hover:text-[#1B534D] font-bold cursor-pointer whitespace-nowrap"
           >
             <Heart className="w-3.5 h-3.5 text-[#D6748E]" />
-            Về người gieo mầm tri thức
+            Người gieo mầm tri thức
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </footer>
   );
 };
