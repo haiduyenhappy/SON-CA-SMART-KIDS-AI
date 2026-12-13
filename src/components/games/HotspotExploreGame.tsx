@@ -41,6 +41,8 @@ export const HotspotExploreGame: React.FC<HotspotExploreGameProps> = ({
     speakText(`${pt.title}. ${pt.fact}`, {
       enabled: inclusive.soundEnabled,
       rate: inclusive.speechRate,
+      volume: inclusive.voiceVolume,
+      tone: 'stem',
     });
   };
 
@@ -106,6 +108,8 @@ export const HotspotExploreGame: React.FC<HotspotExploreGameProps> = ({
               speakText(`${activePoint.title}. ${activePoint.fact}`, {
                 enabled: inclusive.soundEnabled,
                 rate: inclusive.speechRate,
+                volume: inclusive.voiceVolume,
+                tone: 'stem',
               })
             }
             className="w-10 h-10 rounded-full bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center shrink-0 cursor-pointer"
@@ -145,6 +149,7 @@ export const HotspotExploreGame: React.FC<HotspotExploreGameProps> = ({
               speakText(payload.checkQuestion, {
                 enabled: inclusive.soundEnabled,
                 rate: inclusive.speechRate,
+                volume: inclusive.voiceVolume,
                 tone: 'question',
               })
             }

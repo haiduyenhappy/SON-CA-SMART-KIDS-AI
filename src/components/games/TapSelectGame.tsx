@@ -20,6 +20,13 @@ interface TapSelectGameProps {
   onComplete: () => void;
 }
 
+// Detect Vietnamese letters, uppercase/lowercase pairs (e.g. "A a", "Ă ă", "Đ đ") or numbers for clean literacy rendering
+function isLiteracySymbol(value?: string): boolean {
+  if (!value) return false;
+  const trimmed = value.trim();
+  return /^[0-9A-Za-zÀ-ỹ\s\-–]{1,8}$/.test(trimmed);
+}
+
 function renderShapeSvg(shape: VisualOption['shapeSvg']) {
   switch (shape) {
     case 'circle':
@@ -94,10 +101,11 @@ export const TapSelectGame: React.FC<TapSelectGameProps> = ({
         speakText(opt.speakText, {
           enabled: inclusive.soundEnabled,
           rate: inclusive.speechRate,
+          volume: inclusive.voiceVolume,
           lang: opt.speakLang ?? 'vi-VN',
-          tone: 'encouragement',
+          tone: opt.speakLang === 'en-US' || isLiteracySymbol(opt.emoji) ? 'literacy' : 'encouragement',
         });
-        setTimeout(() => onComplete(), 920);
+        setTimeout(() => onComplete(), 960);
       } else {
         setTimeout(() => onComplete(), 620);
       }
@@ -168,6 +176,7 @@ export const TapSelectGame: React.FC<TapSelectGameProps> = ({
               speakText(payload.promptText, {
                 enabled: inclusive.soundEnabled,
                 rate: inclusive.speechRate,
+                volume: inclusive.voiceVolume,
                 tone: 'question',
               })
             }
@@ -184,8 +193,9 @@ export const TapSelectGame: React.FC<TapSelectGameProps> = ({
                 speakText(payload.promptAudioText!, {
                   enabled: inclusive.soundEnabled,
                   rate: inclusive.speechRate,
+                  volume: inclusive.voiceVolume,
                   lang: payload.promptAudioLang ?? 'vi-VN',
-                  tone: 'question',
+                  tone: 'literacy',
                 })
               }
               className="toy-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-white font-bold text-sm sm:text-base cursor-pointer"
@@ -255,7 +265,11 @@ export const TapSelectGame: React.FC<TapSelectGameProps> = ({
                 <span
                   className={`select-none transition-transform group-hover:scale-110 ${
                     inclusive.largeVisuals ? 'text-5xl sm:text-6xl' : 'text-4xl sm:text-5xl'
-                  } font-display font-bold text-[#0F172A]`}
+                  } ${
+                    isLiteracySymbol(opt.emoji)
+                      ? 'font-literacy text-[#0F172A]'
+                      : 'font-display font-bold text-[#0F172A]'
+                  }`}
                   style={opt.scale ? { transform: `scale(${opt.scale})` } : undefined}
                 >
                   {opt.emoji}

@@ -252,7 +252,7 @@ const CustomWorldDioramaSvg: React.FC<{
             <rect x="142" y="156" width="36" height="24" rx="7" fill="#D97706" stroke="#92400E" strokeWidth="2.5" />
             {/* Friendly Hello Speech Bubble */}
             <rect x="210" y="34" width="66" height="30" rx="15" fill="#FFFFFF" />
-            <text x="243" y="54" textAnchor="middle" fontSize="14" fontWeight="800" fill="#2563EB" fontFamily="Fredoka, sans-serif">
+            <text x="243" y="54" textAnchor="middle" fontSize="14" fontWeight="800" fill="#2563EB" fontFamily='"Baloo 2", "Nunito", Arial, sans-serif'>
               Hello!
             </text>
           </g>

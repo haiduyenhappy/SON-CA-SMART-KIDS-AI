@@ -49,7 +49,8 @@ export const TouchCountGame: React.FC<TouchCountGameProps> = ({
       speakText(`${next.length}`, {
         enabled: inclusive.soundEnabled,
         rate: inclusive.speechRate,
-        tone: 'encouragement',
+        volume: inclusive.voiceVolume,
+        tone: 'literacy',
       });
       // Give the final number word time to finish before ActivityPlayer celebrates
       setTimeout(() => onComplete(), 950);
@@ -57,7 +58,8 @@ export const TouchCountGame: React.FC<TouchCountGameProps> = ({
       speakText(`${next.length}`, {
         enabled: inclusive.soundEnabled,
         rate: inclusive.speechRate,
-        tone: 'instruction',
+        volume: inclusive.voiceVolume,
+        tone: 'literacy',
       });
     }
   };
@@ -71,7 +73,8 @@ export const TouchCountGame: React.FC<TouchCountGameProps> = ({
     speakText(`${next} ${payload.itemName}`, {
       enabled: inclusive.soundEnabled,
       rate: inclusive.speechRate,
-      tone: 'instruction',
+      volume: inclusive.voiceVolume,
+      tone: 'literacy',
     });
   };
 
@@ -99,7 +102,7 @@ export const TouchCountGame: React.FC<TouchCountGameProps> = ({
         <div className="bg-[#F0FDF4] border-2 border-[#BBF7D0] rounded-3xl p-5 text-center space-y-2">
           <p className="text-sm font-bold text-[#15803D]">{payload.sceneLabel}</p>
           <p className="text-xl sm:text-2xl font-display font-bold text-[#1E293B]">
-            Mục tiêu: Có đúng <span className="text-[#0284C7] text-3xl">{payload.targetCount}</span> {payload.itemName}
+            Mục tiêu: Có đúng <span className="font-literacy text-[#0284C7] text-3xl">{payload.targetCount}</span> {payload.itemName}
           </p>
           <button
             type="button"
@@ -107,6 +110,7 @@ export const TouchCountGame: React.FC<TouchCountGameProps> = ({
               speakText(promptLine, {
                 enabled: inclusive.soundEnabled,
                 rate: inclusive.speechRate,
+                volume: inclusive.voiceVolume,
                 tone: 'question',
               })
             }
@@ -195,7 +199,7 @@ export const TouchCountGame: React.FC<TouchCountGameProps> = ({
           <p className="text-sm font-bold text-[#B45309]">{payload.sceneLabel}</p>
           <p className="text-xl sm:text-2xl font-display font-bold text-[#1E293B]">
             Chạm vào từng {payload.itemName} để {payload.actionVerb}:{' '}
-            <span className="text-[#0284C7]">{payload.targetCount}</span> {payload.itemName}
+            <span className="font-literacy text-[#0284C7]">{payload.targetCount}</span> {payload.itemName}
           </p>
           <button
             type="button"
@@ -203,6 +207,7 @@ export const TouchCountGame: React.FC<TouchCountGameProps> = ({
               speakText(countPromptLine, {
                 enabled: inclusive.soundEnabled,
                 rate: inclusive.speechRate,
+                volume: inclusive.voiceVolume,
                 tone: 'question',
               })
             }
@@ -212,7 +217,7 @@ export const TouchCountGame: React.FC<TouchCountGameProps> = ({
             Nghe câu hỏi
           </button>
         </div>
-        <div className="px-5 py-3 rounded-2xl bg-white border-2 border-[#BAE6FD] font-display font-bold text-2xl text-[#0369A1] tabular-nums whitespace-nowrap shrink-0">
+        <div className="px-5 py-3 rounded-2xl bg-white border-2 border-[#BAE6FD] font-literacy text-2xl text-[#0369A1] tabular-nums whitespace-nowrap shrink-0">
           Đã đếm: {pickedIndices.length} / {payload.targetCount}
         </div>
       </div>
@@ -252,7 +257,7 @@ export const TouchCountGame: React.FC<TouchCountGameProps> = ({
                   {payload.itemEmoji}
                 </span>
                 {isPicked && (
-                  <span className="mt-1 inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#16A34A] text-white font-display font-bold text-base tabular-nums animate-bloom">
+                  <span className="mt-1 inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#16A34A] text-white font-literacy text-base tabular-nums animate-bloom">
                     {pickedOrder + 1}
                   </span>
                 )}

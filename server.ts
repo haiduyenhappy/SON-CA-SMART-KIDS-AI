@@ -77,7 +77,7 @@ function getTtsClient(): GoogleGenAI | null {
 }
 
 // Lightweight in-memory LRU cache for preschool TTS audio clips (greetings, numbers, instructions)
-const TTS_CACHE_LIMIT = 180;
+const TTS_CACHE_LIMIT = 320;
 const ttsAudioCache = new Map<string, Buffer>();
 
 function getCachedTts(key: string): Buffer | undefined {
@@ -97,26 +97,51 @@ function setCachedTts(key: string, wavBuffer: Buffer) {
   ttsAudioCache.set(key, wavBuffer);
 }
 
-type SpeechTone = 'greeting' | 'instruction' | 'question' | 'hint' | 'encouragement' | 'story';
+type SpeechTone =
+  | 'greeting'
+  | 'instruction'
+  | 'question'
+  | 'hint'
+  | 'encouragement'
+  | 'support'
+  | 'story'
+  | 'stem'
+  | 'relax'
+  | 'literacy';
+
+const SONCA_BASE_VI_VOICE_STYLE =
+  'Đọc bằng giọng nữ cô giáo mầm non Việt Nam, dịu dàng, ấm áp, truyền cảm, phát âm rõ ràng từng từ, giọng miền Nam nhẹ nhàng, tốc độ vừa phải cho trẻ 3 đến 6 tuổi, ngữ điệu thân thiện như đang trò chuyện trực tiếp với trẻ nhỏ, không cứng nhắc, không máy móc, không đọc quá nhanh.';
 
 function buildSpeechStyle(lang: 'vi-VN' | 'en-US', tone: SpeechTone): string {
   if (lang === 'en-US') {
-    return 'Warm, slow, crystal-clear female preschool English teacher speaking gently and playfully for young children ages 3 to 6.';
+    if (tone === 'literacy') {
+      return 'Warm, very clear, slow female preschool English teacher pronouncing each word and syllable gently for young children ages 3 to 6, cheerful and natural, never robotic.';
+    }
+    return 'Warm, gentle, cheerful female preschool English teacher speaking clearly at a comfortable child-friendly pace for ages 3 to 6, warm smile in voice, never rushed or robotic.';
   }
+
   switch (tone) {
     case 'greeting':
-      return 'Giọng nữ cô giáo mầm non Việt Nam ngọt ngào, ấm áp, tươi vui, phát âm tiếng Việt chuẩn thật rõ ràng, chậm rãi, trìu mến khi chào đón trẻ 3 đến 6 tuổi.';
+      return `${SONCA_BASE_VI_VOICE_STYLE} Ngữ điệu chào đón vui tươi, trìu mến, ấm áp như cô giáo mỉm cười đón bé vào lớp mỗi sáng.`;
     case 'question':
-      return 'Giọng nữ cô giáo mầm non Việt Nam dịu dàng, rõ từng tiếng, tốc độ chậm vừa, nhấn giọng nhẹ nhàng dễ nghe khi đặt câu hỏi cho trẻ mầm non.';
+      return `${SONCA_BASE_VI_VOICE_STYLE} Ngữ điệu đặt câu hỏi dịu dàng, nhấn nhẹ từ khóa quan trọng và ngừng nghỉ tự nhiên để bé dễ lắng nghe và suy nghĩ.`;
     case 'hint':
-      return 'Giọng nữ cô giáo mầm non Việt Nam nhẹ nhàng, kiên nhẫn, ân cần, phát âm chậm rõ và khích lệ để giúp trẻ tự tin quan sát.';
+      return `${SONCA_BASE_VI_VOICE_STYLE} Ngữ điệu ân cần, kiên nhẫn, gợi mở nhẹ nhàng để giúp bé tự tin quan sát và tự tìm ra câu trả lời.`;
+    case 'support':
+      return `${SONCA_BASE_VI_VOICE_STYLE} Ngữ điệu vỗ về, khích lệ đầy yêu thương, nhẹ nhàng động viên bé thử lại, tuyệt đối không phê bình hay tạo áp lực.`;
     case 'encouragement':
-      return 'Giọng nữ cô giáo mầm non Việt Nam vui tươi, ấm áp, đầy yêu thương, khen ngợi và động viên nhẹ nhàng, phát âm rõ ràng, không quá to gây giật mình.';
+      return `${SONCA_BASE_VI_VOICE_STYLE} Ngữ điệu vui mừng, tự hào, ấm áp khen ngợi sự cố gắng của bé, âm lượng êm dịu không gây giật mình.`;
     case 'story':
-      return 'Giọng nữ cô giáo mầm non Việt Nam kể chuyện truyền cảm, êm dịu, ngắt nghỉ tự nhiên, phát âm tiếng Việt chuẩn và thật dễ nghe cho trẻ nhỏ.';
+      return `${SONCA_BASE_VI_VOICE_STYLE} Ngữ điệu kể chuyện cổ tích giàu cảm xúc, êm ái, ngắt nhịp mạch lạc và có điểm nhấn nhẹ đầy lôi cuốn cho trẻ nhỏ.`;
+    case 'stem':
+      return `${SONCA_BASE_VI_VOICE_STYLE} Ngữ điệu tò mò, hào hứng nhẹ nhàng, khơi gợi trí tưởng tượng và niềm thích thú khi cùng bé làm thí nghiệm khám phá.`;
+    case 'relax':
+      return `${SONCA_BASE_VI_VOICE_STYLE} Ngữ điệu rất êm dịu, chậm rãi và thư giãn, nhắc bé nghỉ mắt và uống nước đầy quan tâm.`;
+    case 'literacy':
+      return `${SONCA_BASE_VI_VOICE_STYLE} Đọc chậm hơn một chút, phát âm chuẩn xác tuyệt đối từng chữ cái, thanh điệu và chữ số tiếng Việt thật tròn vành rõ chữ cho bé làm quen.`;
     case 'instruction':
     default:
-      return 'Giọng nữ cô giáo mầm non Việt Nam ấm áp, thân thiện, phát âm tiếng Việt chuẩn từng từ thật rõ ràng, nhịp điệu chậm rãi dễ hiểu cho trẻ 3 đến 6 tuổi.';
+      return `${SONCA_BASE_VI_VOICE_STYLE} Ngữ điệu hướng dẫn rõ ràng, ngắn gọn, dễ hiểu từng bước để bé làm theo thật vui vẻ.`;
   }
 }
 
@@ -127,7 +152,12 @@ app.get('/api/ai/status', (_req, res) => {
 
 app.get('/api/tts/status', (_req, res) => {
   const available = getTtsClient() !== null;
-  res.json({ available });
+  res.json({
+    available,
+    engine: 'gemini-3.8-flash-lite-tts',
+    voiceName: 'Kore',
+    voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
+  });
 });
 
 app.post('/api/tts', async (req, res) => {
@@ -137,7 +167,13 @@ app.post('/api/tts', async (req, res) => {
     return;
   }
 
-  const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  const rawText = typeof req.body?.text === 'string' ? req.body.text : '';
+  const normalizedText = rawText
+    .normalize('NFC')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
   const lang: 'vi-VN' | 'en-US' = req.body?.lang === 'en-US' ? 'en-US' : 'vi-VN';
   const validTones: SpeechTone[] = [
     'greeting',
@@ -145,17 +181,21 @@ app.post('/api/tts', async (req, res) => {
     'question',
     'hint',
     'encouragement',
+    'support',
     'story',
+    'stem',
+    'relax',
+    'literacy',
   ];
   const tone: SpeechTone = validTones.includes(req.body?.tone) ? req.body.tone : 'instruction';
 
-  if (!rawText) {
+  if (!normalizedText) {
     res.status(400).json({ error: 'Empty text' });
     return;
   }
 
-  const safeText = rawText.slice(0, 500);
-  const cacheKey = `${lang}|${tone}|${safeText}`;
+  const safeText = normalizedText.slice(0, 500);
+  const cacheKey = `v2|${lang}|${tone}|${safeText}`;
   const cached = getCachedTts(cacheKey);
   if (cached) {
     res.setHeader('Content-Type', 'audio/wav');

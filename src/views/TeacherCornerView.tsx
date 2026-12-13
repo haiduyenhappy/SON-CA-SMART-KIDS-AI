@@ -25,6 +25,7 @@ import {
   Plus,
   Presentation,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Star,
   Trash2,
@@ -131,6 +132,7 @@ interface TeacherCornerViewProps {
   onClearSampleData: () => void;
   onImportStateJson: (state: AppState) => void;
   onLaunchActivity: (activity: ActivityItem, queue?: ActivityItem[], presentation?: boolean) => void;
+  onOpenAudioSettings?: () => void;
   onOpenAbout: () => void;
   onExitSpace: () => void;
 }
@@ -165,6 +167,7 @@ export const TeacherCornerView: React.FC<TeacherCornerViewProps> = ({
   onClearSampleData,
   onImportStateJson,
   onLaunchActivity,
+  onOpenAudioSettings,
   onOpenAbout,
   onExitSpace,
 }) => {
@@ -336,10 +339,10 @@ export const TeacherCornerView: React.FC<TeacherCornerViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#F7FAF9] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-gradient-to-b from-[#F4FBF9] via-[#FFFDF8] to-[#FFF5E1]/45 flex flex-col lg:flex-row">
       {/* Desktop Collapsible Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col bg-white border-r border-[#DCEAE7] shrink-0 transition-all duration-200 no-print ${
+        className={`hidden lg:flex flex-col bg-white/95 backdrop-blur-md border-r border-[#DCEAE7] shrink-0 transition-all duration-200 no-print ${
           sidebarCollapsed ? 'w-20' : 'w-72'
         }`}
       >
@@ -348,7 +351,7 @@ export const TeacherCornerView: React.FC<TeacherCornerViewProps> = ({
             <div className="flex items-center gap-2.5 min-w-0">
               <SonCaLogo size="sm" customLogoDataUrl={state.brand.customLogoDataUrl} />
               <div className="min-w-0">
-                <p className="font-display font-bold text-sm text-[#21635B] truncate">
+                <p className="font-display font-bold text-sm text-[#206B60] truncate">
                   {state.brand.teacherCornerName}
                 </p>
                 <p className="text-[11px] font-bold text-[#64748B] truncate">
@@ -382,8 +385,8 @@ export const TeacherCornerView: React.FC<TeacherCornerViewProps> = ({
                 title={item.label}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-sm font-display font-bold transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#328A80] text-white shadow-sm'
-                    : 'text-[#334155] hover:bg-[#EAF7F5] hover:text-[#21635B]'
+                    ? 'bg-gradient-to-r from-[#328A80] to-[#206B60] text-white shadow-sm'
+                    : 'text-[#334155] hover:bg-[#EAF7F5] hover:text-[#206B60]'
                 } ${sidebarCollapsed ? 'justify-center' : ''}`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -447,6 +450,17 @@ export const TeacherCornerView: React.FC<TeacherCornerViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {onOpenAudioSettings && (
+              <button
+                type="button"
+                onClick={onOpenAudioSettings}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#EAF7F5] hover:bg-[#D5F0EC] text-xs font-bold text-[#206B60] cursor-pointer"
+                title="Cài đặt Âm thanh cùng bé – SON CA VOICE"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Âm thanh cùng bé</span>
+              </button>
+            )}
             {authUser ? (
               <div className="flex items-center gap-2">
                 <span className="hidden md:inline text-xs font-bold text-[#21635B] bg-[#EAF7F5] px-3 py-1.5 rounded-xl">

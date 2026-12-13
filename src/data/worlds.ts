@@ -18,6 +18,10 @@ export const GENERATED_ASSETS = {
   worldGrade1: '/src/assets/images/world_grade1_backpack_3d_1797137006018.jpg',
   worldAdventure: '/src/assets/images/world_adventure_3d_1797122705902.jpg',
   welcomeFamilyReading: '/src/assets/images/welcome_family_reading_3d_1797137009905.jpg',
+  welcomeVillageBg: '/src/assets/images/welcome_magical_village_bg_1797144404469.jpg',
+  portalKidsGarden: '/src/assets/images/portal_kids_garden_3d_1797144392743.jpg',
+  portalTeacherClass: '/src/assets/images/portal_teacher_class_3d_1797144426218.jpg',
+  portalFamilyHome: '/src/assets/images/portal_family_home_3d_1797144392289.jpg',
 } as const;
 
 export const WORLDS: WorldMeta[] = [

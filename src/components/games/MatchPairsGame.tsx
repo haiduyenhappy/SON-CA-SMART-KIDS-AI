@@ -42,6 +42,8 @@ export const MatchPairsGame: React.FC<MatchPairsGameProps> = ({
     return arr;
   }, [payload]);
 
+  const isLiteracySymbol = (val: string) => /^[0-9A-Za-zÀ-ỹ\s\-–]{1,8}$/.test(val.trim());
+
   const handleSelectLeft = (id: string, speakWord?: string, speakLang?: 'vi-VN' | 'en-US') => {
     if (matchedIds.includes(id)) return;
     playDragPickSound(inclusive.musicEffectsEnabled);
@@ -49,8 +51,9 @@ export const MatchPairsGame: React.FC<MatchPairsGameProps> = ({
       speakText(speakWord, {
         enabled: inclusive.soundEnabled,
         rate: inclusive.speechRate,
+        volume: inclusive.voiceVolume,
         lang: speakLang,
-        tone: 'instruction',
+        tone: 'literacy',
       });
     }
     setSelectedLeft(id);
@@ -133,7 +136,11 @@ export const MatchPairsGame: React.FC<MatchPairsGameProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className={`${inclusive.largeVisuals ? 'text-4xl' : 'text-3xl'} font-display font-bold shrink-0`}>
+                  <span
+                    className={`${inclusive.largeVisuals ? 'text-4xl' : 'text-3xl'} ${
+                      isLiteracySymbol(p.leftEmoji) ? 'font-literacy' : 'font-display font-bold'
+                    } shrink-0`}
+                  >
                     {p.leftEmoji}
                   </span>
                   {!inclusive.iconPriorityMode && (
@@ -183,9 +190,9 @@ export const MatchPairsGame: React.FC<MatchPairsGameProps> = ({
                 )}
                 <div className="flex items-center gap-3 min-w-0">
                   <span
-                    className={`${inclusive.largeVisuals ? 'text-4xl' : 'text-3xl'} shrink-0 ${
-                      p.rightIsShadow ? 'brightness-0 opacity-75' : ''
-                    }`}
+                    className={`${inclusive.largeVisuals ? 'text-4xl' : 'text-3xl'} ${
+                      isLiteracySymbol(p.rightEmoji) ? 'font-literacy' : ''
+                    } shrink-0 ${p.rightIsShadow ? 'brightness-0 opacity-75' : ''}`}
                   >
                     {p.rightEmoji}
                   </span>

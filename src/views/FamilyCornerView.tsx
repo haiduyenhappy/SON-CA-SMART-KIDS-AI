@@ -11,6 +11,7 @@ import {
   Palette,
   Play,
   Send,
+  SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -64,6 +65,7 @@ interface FamilyCornerViewProps {
     reflectionNote: string;
   }) => void;
   onLinkAnotherCode: () => void;
+  onOpenAudioSettings?: () => void;
   onOpenAbout: () => void;
   onExitSpace: () => void;
 }
@@ -133,6 +135,7 @@ export const FamilyCornerView: React.FC<FamilyCornerViewProps> = ({
   onSendFamilyMessage,
   onLogFamilyHomeActivity,
   onLinkAnotherCode,
+  onOpenAudioSettings,
   onOpenAbout,
   onExitSpace,
 }) => {
@@ -279,14 +282,14 @@ export const FamilyCornerView: React.FC<FamilyCornerViewProps> = ({
   const maxArea = Math.max(1, ...Object.values(areaCounts));
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#FFFBF5] via-[#FFFDF8] to-[#FFF4E8]">
+    <div className="min-h-screen bg-gradient-to-b from-[#FCE8DD]/55 via-[#FFFDF8] to-[#FFF5E1]/75">
       {/* Warm Family Mobile-First Top Bar */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b-2 border-[#FED7AA] shadow-[0_6px_20px_-10px_rgba(234,88,12,0.16)] no-print">
+      <header className="sticky top-0 z-30 bg-white/94 backdrop-blur-md border-b-2 border-[#F7CCB4] shadow-[0_8px_24px_-12px_rgba(220,106,53,0.18)] no-print">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <SonCaLogo size="sm" customLogoDataUrl={brand.customLogoDataUrl} />
             <div className="min-w-0">
-              <p className="font-display font-bold text-sm sm:text-base text-[#9A3412] truncate">
+              <p className="font-display font-bold text-sm sm:text-base text-[#9A421E] truncate">
                 Gia đình cùng {activeChild.avatarEmoji} {activeChild.name}
               </p>
               <p className="text-[11px] font-bold text-[#64748B] truncate">
@@ -323,6 +326,17 @@ export const FamilyCornerView: React.FC<FamilyCornerViewProps> = ({
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            {onOpenAudioSettings && (
+              <button
+                type="button"
+                onClick={onOpenAudioSettings}
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-[#EAF7F5] text-[#206B60] hover:bg-[#D5F0EC] text-xs font-bold cursor-pointer"
+                title="Cài đặt Âm thanh cùng bé – SON CA VOICE"
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+                <span className="hidden md:inline">Âm thanh</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onLinkAnotherCode}
@@ -392,8 +406,8 @@ export const FamilyCornerView: React.FC<FamilyCornerViewProps> = ({
         {/* TAB 1: TRANG GIA ĐÌNH */}
         {tab === 'home' && (
           <div className="space-y-6">
-            <section className="bg-gradient-to-r from-[#EA580C] to-[#F59E0B] text-white rounded-[30px] p-6 space-y-2 shadow-sm">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#FEF3C7]">
+            <section className="bg-gradient-to-r from-[#DC6A35] via-[#E8834F] to-[#F5B05B] text-white rounded-[30px] p-6 space-y-2 shadow-[0_18px_36px_-18px_rgba(220,106,53,0.38)]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#FFF5E1]">
                 Kết nối riêng tư · {brand.schoolName}
               </p>
               <h1 className="font-display font-bold text-2xl sm:text-3xl">

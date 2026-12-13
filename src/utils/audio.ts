@@ -1,5 +1,11 @@
-// Gentle Web Audio API sound effects & crystal-clear single-channel Vietnamese/English narrator
-// Never sudden, harsh, or overlapping — crafted specifically for preschool children ages 3–6
+// SON CA VOICE – LỜI CÔ DỊU DÀNG
+// Unified female preschool teacher voice engine, gentle auto-ducking background music,
+// and soft Web Audio API interaction effects crafted for children ages 3–6.
+// Strict guarantees:
+// 1. NEVER uses a male voice (strict female-only fallback filter).
+// 2. NEVER overlaps two voice lines (single-channel session cancellation).
+// 3. NEVER auto-plays audio or background music before user interaction.
+// 4. Auto-ducks background music softly while the teacher voice speaks.
 
 export type SpeechTone =
   | 'greeting'
@@ -7,7 +13,18 @@ export type SpeechTone =
   | 'question'
   | 'hint'
   | 'encouragement'
-  | 'story';
+  | 'support'
+  | 'story'
+  | 'stem'
+  | 'relax'
+  | 'literacy';
+
+export interface VoiceStatus {
+  mode: 'gemini-ai' | 'browser-female' | 'visual-only';
+  voiceLabel: string;
+  detail: string;
+  notice?: string;
+}
 
 let audioCtx: AudioContext | null = null;
 
@@ -31,7 +48,7 @@ export function playGentleTone(
   freq: number,
   duration = 0.22,
   type: OscillatorType = 'sine',
-  volume = 0.11,
+  volume = 0.1,
   enabled = true,
   endFreq?: number
 ) {
@@ -40,13 +57,13 @@ export function playGentleTone(
   if (!ctx) return;
   try {
     const now = ctx.currentTime;
-    const safeVol = Math.min(volume, 0.14);
+    const safeVol = Math.min(volume, 0.13);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     const filter = ctx.createBiquadFilter();
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(2400, now);
+    filter.frequency.setValueAtTime(2200, now);
 
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
@@ -54,7 +71,6 @@ export function playGentleTone(
       osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration * 0.85);
     }
 
-    // Soft attack & gentle decay
     gain.gain.setValueAtTime(0.0008, now);
     gain.gain.linearRampToValueAtTime(safeVol, now + 0.028);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
@@ -73,28 +89,28 @@ export function playGentleTone(
 // 1. Soft wooden marimba tap when selecting an option
 export function playTapSound(enabled = true) {
   if (!enabled) return;
-  playGentleTone(523.25, 0.11, 'sine', 0.095, true, 587.33); // Soft C5 -> D5 droplet
+  playGentleTone(523.25, 0.11, 'sine', 0.09, true, 587.33);
 }
 
 // 2. Soft bubble lift when picking/dragging an item
 export function playDragPickSound(enabled = true) {
   if (!enabled) return;
-  playGentleTone(440, 0.12, 'sine', 0.085, true, 587.33);
+  playGentleTone(440, 0.12, 'sine', 0.08, true, 587.33);
 }
 
 // 3. Warm wooden tuck-in when dropping/placing an item in the right basket
 export function playDropPlaceSound(enabled = true) {
   if (!enabled) return;
-  playGentleTone(523.25, 0.14, 'triangle', 0.1, true);
-  setTimeout(() => playGentleTone(659.25, 0.18, 'sine', 0.1, true), 85);
+  playGentleTone(523.25, 0.14, 'triangle', 0.095, true);
+  setTimeout(() => playGentleTone(659.25, 0.18, 'sine', 0.095, true), 85);
 }
 
-// 4. Sparkling two-note harp chime when matching a pair or assembling a puzzle piece
+// 4. Sparkling harp chime when matching a pair or assembling a puzzle piece
 export function playPairMatchSound(enabled = true) {
   if (!enabled) return;
   const notes = [523.25, 659.25, 783.99];
   notes.forEach((n, idx) => {
-    setTimeout(() => playGentleTone(n, 0.22, 'sine', 0.1, true), idx * 75);
+    setTimeout(() => playGentleTone(n, 0.22, 'sine', 0.095, true), idx * 75);
   });
 }
 
@@ -114,7 +130,7 @@ export function playCountSound(step: number, enabled = true) {
     1760.0, // 10: A6
   ];
   const freq = pentatonic[(Math.max(1, step) - 1) % pentatonic.length];
-  playGentleTone(freq, 0.22, 'triangle', 0.11, true);
+  playGentleTone(freq, 0.22, 'triangle', 0.1, true);
 }
 
 // 6. Rainbow ascending shimmer when completing a pattern or sequence
@@ -122,21 +138,21 @@ export function playPatternCompleteSound(enabled = true) {
   if (!enabled) return;
   const notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
   notes.forEach((n, idx) => {
-    setTimeout(() => playGentleTone(n, 0.22, 'sine', 0.1, true), idx * 70);
+    setTimeout(() => playGentleTone(n, 0.22, 'sine', 0.095, true), idx * 70);
   });
 }
 
 // 7. Cute soft friendly robot step beep-boop
 export function playRobotStepSound(enabled = true) {
   if (!enabled) return;
-  playGentleTone(392.0, 0.09, 'triangle', 0.08, true, 523.25);
+  playGentleTone(392.0, 0.09, 'triangle', 0.075, true, 523.25);
 }
 
 // 8. Star twinkle when robot picks up a collectible on the grid
 export function playRobotCollectSound(enabled = true) {
   if (!enabled) return;
-  playGentleTone(659.25, 0.15, 'sine', 0.1, true);
-  setTimeout(() => playGentleTone(880.0, 0.18, 'sine', 0.1, true), 90);
+  playGentleTone(659.25, 0.15, 'sine', 0.095, true);
+  setTimeout(() => playGentleTone(880.0, 0.18, 'sine', 0.095, true), 90);
 }
 
 // 9. Tailored gentle STEM experiment sound (water splash, color swirl, plant sprout, breeze)
@@ -146,37 +162,34 @@ export function playExperimentActionSound(
 ) {
   if (!enabled) return;
   if (kind === 'water') {
-    // Gentle bubbly water plop
-    playGentleTone(560, 0.12, 'sine', 0.095, true, 340);
-    setTimeout(() => playGentleTone(420, 0.16, 'sine', 0.085, true, 680), 95);
+    playGentleTone(560, 0.12, 'sine', 0.09, true, 340);
+    setTimeout(() => playGentleTone(420, 0.16, 'sine', 0.08, true, 680), 95);
   } else if (kind === 'grow') {
-    // Soft sprouting chime
     [440, 554.37, 659.25].forEach((n, idx) => {
-      setTimeout(() => playGentleTone(n, 0.22, 'sine', 0.095, true), idx * 95);
+      setTimeout(() => playGentleTone(n, 0.22, 'sine', 0.09, true), idx * 95);
     });
   } else if (kind === 'wind') {
-    playGentleTone(493.88, 0.28, 'sine', 0.08, true, 587.33);
+    playGentleTone(493.88, 0.28, 'sine', 0.075, true, 587.33);
   } else {
-    // Magical color mix / sparkle
     [523.25, 659.25, 783.99].forEach((n, idx) => {
-      setTimeout(() => playGentleTone(n, 0.22, 'triangle', 0.095, true), idx * 80);
+      setTimeout(() => playGentleTone(n, 0.22, 'triangle', 0.09, true), idx * 80);
     });
   }
 }
 
-// 10. Warm, non-punitive gentle nudge when trying again
+// 10. Warm, non-punitive gentle nudge when trying again (never a harsh buzzer)
 export function playGentleTryAgain(enabled = true) {
   if (!enabled) return;
-  playGentleTone(349.23, 0.17, 'sine', 0.075, true);
-  setTimeout(() => playGentleTone(329.63, 0.2, 'sine', 0.07, true), 125);
+  playGentleTone(349.23, 0.17, 'sine', 0.07, true);
+  setTimeout(() => playGentleTone(329.63, 0.2, 'sine', 0.065, true), 125);
 }
 
 // 11. Warm 3-note chime for a right choice
 export function playCorrectChime(enabled = true) {
   if (!enabled) return;
-  const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5
+  const notes = [523.25, 659.25, 783.99];
   notes.forEach((n, idx) => {
-    setTimeout(() => playGentleTone(n, 0.22, 'triangle', 0.105, true), idx * 90);
+    setTimeout(() => playGentleTone(n, 0.22, 'triangle', 0.098, true), idx * 90);
   });
 }
 
@@ -185,7 +198,7 @@ export function playCelebrationMelody(enabled = true) {
   if (!enabled) return;
   const notes = [523.25, 587.33, 659.25, 783.99, 1046.5];
   notes.forEach((n, idx) => {
-    setTimeout(() => playGentleTone(n, 0.28, 'triangle', 0.11, true), idx * 105);
+    setTimeout(() => playGentleTone(n, 0.28, 'triangle', 0.1, true), idx * 105);
   });
 }
 
@@ -207,7 +220,7 @@ export function playInstrumentSound(
       osc.frequency.setValueAtTime(155, now);
       osc.frequency.exponentialRampToValueAtTime(62, now + 0.18);
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+      gain.gain.linearRampToValueAtTime(0.15, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -220,25 +233,25 @@ export function playInstrumentSound(
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq * 1.5, now);
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.11, now + 0.02);
+      gain.gain.linearRampToValueAtTime(0.1, now + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
     } else if (instrument === 'flute') {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.1, now + 0.08);
+      gain.gain.linearRampToValueAtTime(0.095, now + 0.08);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
     } else if (instrument === 'piano') {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.12, now + 0.02);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
     } else {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.13, now + 0.015);
+      gain.gain.linearRampToValueAtTime(0.12, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
     }
 
@@ -252,8 +265,146 @@ export function playInstrumentSound(
 }
 
 /* ============================================================================
-   SINGLE-CHANNEL CRYSTAL-CLEAR PRESCHOOL VOICE CONTROLLER
-   Guarantees ZERO overlapping voice lines & automatic cleanup on mute/navigate
+   GENTLE PRESCHOOL BACKGROUND MUSIC-BOX LOOP WITH AUTOMATIC VOICE DUCKING
+   Never auto-plays before user activates "Nhạc vui của bé".
+   Smoothly ducks to ~22% volume while the teacher voice speaks.
+   ============================================================================ */
+
+let bgMusicTimer: number | null = null;
+let bgMasterGain: GainNode | null = null;
+let bgMusicEnabled = false;
+let bgBaseVolume = 0.22;
+let bgStepIdx = 0;
+let bgRestoreTimeout: number | null = null;
+
+// Soothing C-major pentatonic preschool lullaby / music-box pattern
+const BG_MELODY_NOTES: (number | null)[] = [
+  523.25, null, 659.25, 587.33,
+  523.25, null, 440.0, null,
+  392.0, null, 440.0, 523.25,
+  587.33, null, null, null,
+  659.25, null, 783.99, 659.25,
+  587.33, null, 523.25, null,
+  440.0, 523.25, 587.33, null,
+  523.25, null, null, null,
+];
+
+const BG_BASS_NOTES: (number | null)[] = [
+  261.63, null, null, null,
+  261.63, null, null, null,
+  196.0, null, null, null,
+  293.66, null, null, null,
+  261.63, null, null, null,
+  220.0, null, null, null,
+  174.61, null, 196.0, null,
+  261.63, null, null, null,
+];
+
+function applyBgDuckingGain(speaking: boolean) {
+  if (!bgMasterGain || !audioCtx) return;
+  try {
+    const now = audioCtx.currentTime;
+    const clampedBase = Math.min(0.55, Math.max(0.05, bgBaseVolume));
+    // Soft absolute gain ceiling so background music is ALWAYS gentle & soothing
+    const target = bgMusicEnabled
+      ? clampedBase * 0.22 * (speaking ? 0.22 : 1.0)
+      : 0.0001;
+    bgMasterGain.gain.cancelScheduledValues(now);
+    bgMasterGain.gain.setValueAtTime(Math.max(0.0001, bgMasterGain.gain.value), now);
+    bgMasterGain.gain.linearRampToValueAtTime(target, now + (speaking ? 0.14 : 0.45));
+  } catch {
+    // noop
+  }
+}
+
+function playBgNote(freq: number, duration: number, relativeVol: number, wave: OscillatorType) {
+  const ctx = audioCtx;
+  if (!ctx || !bgMasterGain || ctx.state !== 'running') return;
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const noteGain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1400, now);
+
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, now);
+
+    noteGain.gain.setValueAtTime(0.0008, now);
+    noteGain.gain.linearRampToValueAtTime(relativeVol, now + 0.05);
+    noteGain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+    osc.connect(filter);
+    filter.connect(noteGain);
+    noteGain.connect(bgMasterGain);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.04);
+  } catch {
+    // noop
+  }
+}
+
+export function stopBackgroundMusic() {
+  bgMusicEnabled = false;
+  if (bgMusicTimer !== null) {
+    window.clearInterval(bgMusicTimer);
+    bgMusicTimer = null;
+  }
+  if (bgRestoreTimeout !== null) {
+    window.clearTimeout(bgRestoreTimeout);
+    bgRestoreTimeout = null;
+  }
+  if (bgMasterGain && audioCtx) {
+    try {
+      const now = audioCtx.currentTime;
+      bgMasterGain.gain.cancelScheduledValues(now);
+      bgMasterGain.gain.setValueAtTime(Math.max(0.0001, bgMasterGain.gain.value), now);
+      bgMasterGain.gain.linearRampToValueAtTime(0.0001, now + 0.2);
+    } catch {
+      // noop
+    }
+  }
+}
+
+export function syncBackgroundMusic(options: { enabled: boolean; volume: number }) {
+  if (typeof window === 'undefined') return;
+  bgBaseVolume = Math.min(0.55, Math.max(0.05, options.volume ?? 0.22));
+
+  if (!options.enabled) {
+    stopBackgroundMusic();
+    return;
+  }
+
+  bgMusicEnabled = true;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  if (!bgMasterGain) {
+    bgMasterGain = ctx.createGain();
+    bgMasterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    bgMasterGain.connect(ctx.destination);
+  }
+
+  applyBgDuckingGain(isCurrentlySpeaking);
+
+  if (bgMusicTimer === null) {
+    bgMusicTimer = window.setInterval(() => {
+      if (!bgMusicEnabled || !audioCtx || audioCtx.state !== 'running') return;
+      const mel = BG_MELODY_NOTES[bgStepIdx % BG_MELODY_NOTES.length];
+      const bass = BG_BASS_NOTES[bgStepIdx % BG_BASS_NOTES.length];
+      if (mel) playBgNote(mel, 0.72, 0.65, 'sine');
+      if (bass) playBgNote(bass, 1.3, 0.35, 'triangle');
+      bgStepIdx = (bgStepIdx + 1) % BG_MELODY_NOTES.length;
+    }, 520);
+  }
+}
+
+/* ============================================================================
+   SINGLE-CHANNEL FEMALE PRESCHOOL TEACHER VOICE CONTROLLER (SON CA VOICE)
+   Guarantees ZERO overlapping voice lines & STRICT female-only voice selection
    ============================================================================ */
 
 let speechSessionId = 0;
@@ -262,11 +413,18 @@ let activeAudioEl: HTMLAudioElement | null = null;
 let isCurrentlySpeaking = false;
 let ttsUnavailableUntil = 0;
 
-const speakingListeners = new Set<(speaking: boolean) => void>();
-const clientTtsUrlCache = new Map<string, string>();
-const CLIENT_TTS_CACHE_MAX = 150;
+let currentVoiceStatus: VoiceStatus = {
+  mode: 'gemini-ai',
+  voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
+  detail: 'Giọng nữ cô giáo mầm non tiếng Việt chuẩn (AI giọng đọc trực tuyến)',
+};
 
-// Preload browser speech voices for fallback so getVoices() is warm immediately
+const speakingListeners = new Set<(speaking: boolean) => void>();
+const voiceStatusListeners = new Set<(status: VoiceStatus) => void>();
+const clientTtsUrlCache = new Map<string, string>();
+const CLIENT_TTS_CACHE_MAX = 220;
+
+// Preload browser speech voices for strict female fallback
 let cachedVoices: SpeechSynthesisVoice[] = [];
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   const refreshVoices = () => {
@@ -280,9 +438,54 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoices);
 }
 
+function updateVoiceStatus(next: VoiceStatus) {
+  if (
+    currentVoiceStatus.mode === next.mode &&
+    currentVoiceStatus.detail === next.detail &&
+    currentVoiceStatus.notice === next.notice
+  ) {
+    return;
+  }
+  currentVoiceStatus = next;
+  voiceStatusListeners.forEach((fn) => {
+    try {
+      fn(next);
+    } catch {
+      // noop
+    }
+  });
+}
+
+export function subscribeVoiceStatus(listener: (status: VoiceStatus) => void): () => void {
+  voiceStatusListeners.add(listener);
+  listener(currentVoiceStatus);
+  return () => {
+    voiceStatusListeners.delete(listener);
+  };
+}
+
+export function getVoiceStatus(): VoiceStatus {
+  return currentVoiceStatus;
+}
+
 function notifySpeaking(speaking: boolean) {
   if (isCurrentlySpeaking === speaking) return;
   isCurrentlySpeaking = speaking;
+
+  // Auto-duck background music smoothly while the teacher voice speaks
+  if (bgRestoreTimeout !== null) {
+    window.clearTimeout(bgRestoreTimeout);
+    bgRestoreTimeout = null;
+  }
+  if (speaking) {
+    applyBgDuckingGain(true);
+  } else {
+    bgRestoreTimeout = window.setTimeout(() => {
+      bgRestoreTimeout = null;
+      applyBgDuckingGain(false);
+    }, 280);
+  }
+
   speakingListeners.forEach((fn) => {
     try {
       fn(speaking);
@@ -318,9 +521,9 @@ const VI_NUMBER_WORDS: Record<string, string> = {
   '10': 'Mười',
 };
 
-// Clean emojis, decorative symbols, and awkward punctuation so Vietnamese speech sounds natural & crystal-clear
+// Normalize NFC & clean emojis/symbols so Vietnamese speech sounds natural and crystal-clear
 export function sanitizeSpeechText(raw: string, lang: 'vi-VN' | 'en-US' = 'vi-VN'): string {
-  const trimmed = raw.trim();
+  const trimmed = raw.normalize('NFC').trim();
   if (!trimmed) return '';
 
   if (lang === 'vi-VN' && VI_NUMBER_WORDS[trimmed]) {
@@ -328,13 +531,9 @@ export function sanitizeSpeechText(raw: string, lang: 'vi-VN' | 'en-US' = 'vi-VN
   }
 
   return trimmed
-    // Remove emojis, pictographs, variation selectors, and joiners
     .replace(/[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D]/gu, ' ')
-    // Strip decorative quotes and brackets
     .replace(/[“”"«»•★☆✨✓✔→←↑↓]/g, ' ')
-    // Turn separators into gentle natural pauses
     .replace(/\s*[–—·|/]\s*/g, ', ')
-    // Collapse repeated punctuation & whitespace
     .replace(/,\s*,+/g, ', ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -376,56 +575,142 @@ export function stopSpeaking() {
   notifySpeaking(false);
 }
 
-export function hasVietnameseVoiceSupport(): boolean {
-  if (typeof window === 'undefined') return false;
-  if ('speechSynthesis' in window) {
-    const voices = cachedVoices.length > 0 ? cachedVoices : window.speechSynthesis.getVoices();
-    if (voices.some((v) => v.lang.toLowerCase().startsWith('vi'))) return true;
-  }
-  return true; // Server-side Gemini Vietnamese TTS provides clear Vietnamese voice support
+// Strict male voice blocklist — NEVER allowed for preschool child guidance
+const MALE_VOICE_KEYWORDS = [
+  'namminh',
+  'microsoft an',
+  ' an ',
+  '(an)',
+  'nam ',
+  ' minh',
+  'male',
+  'david',
+  'mark',
+  'daniel',
+  'george',
+  'guy',
+  'christopher',
+  'ryan',
+  'eric',
+  'alex',
+  'fred',
+  'tom',
+  'james',
+  'richard',
+  'paul',
+  'peter',
+  'reed',
+  'ralph',
+  'albert',
+  'junior',
+  'bruce',
+  'aaron',
+  'arthur',
+  'oliver',
+];
+
+function isExplicitlyMaleVoice(voiceName: string): boolean {
+  const padded = ` ${voiceName.toLowerCase()} `;
+  return MALE_VOICE_KEYWORDS.some((kw) => padded.includes(kw));
 }
 
-function selectBestBrowserVoice(lang: 'vi-VN' | 'en-US'): SpeechSynthesisVoice | undefined {
+// Strictly select ONLY verified female voices — NEVER return a male voice or blind matching[0]
+function selectFemaleBrowserVoice(lang: 'vi-VN' | 'en-US'): SpeechSynthesisVoice | undefined {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return undefined;
   const voices = cachedVoices.length > 0 ? cachedVoices : window.speechSynthesis.getVoices();
   const prefix = lang.slice(0, 2).toLowerCase();
-  const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(prefix));
+  const matching = voices.filter(
+    (v) => v.lang.toLowerCase().startsWith(prefix) && !isExplicitlyMaleVoice(v.name)
+  );
   if (matching.length === 0) return undefined;
 
-  const scoreVoice = (v: SpeechSynthesisVoice): number => {
+  const scoreFemaleVoice = (v: SpeechSynthesisVoice): number => {
     const name = v.name.toLowerCase();
     let score = 0;
     if (lang === 'vi-VN') {
-      if (name.includes('hoaimy') || name.includes('hoài my')) score += 100;
-      if (name.includes('linh')) score += 90;
-      if (name.includes('natural') || name.includes('neural')) score += 80;
-      if (name.includes('google') && (name.includes('viet') || name.includes('tiếng việt'))) score += 75;
-      if (name.includes('microsoft') && name.includes('an')) score += 60;
-      if (v.lang.toLowerCase() === 'vi-vn') score += 20;
+      if (name.includes('hoaimy') || name.includes('hoài my')) score += 120;
+      if (name.includes('linh')) score += 110;
+      if (name.includes('ngoc') || name.includes('ngọc')) score += 100;
+      if (name.includes('thao') || name.includes('thảo') || name.includes('mai') || name.includes('lan'))
+        score += 95;
+      if (name.includes('my')) score += 85;
+      if (name.includes('female') || name.includes('nữ')) score += 90;
+      // Google Tiếng Việt on Chrome/Android is verified female
+      if (name.includes('google') && (name.includes('viet') || name.includes('tiếng việt'))) score += 90;
+      if (score > 0 && (name.includes('natural') || name.includes('neural'))) score += 35;
+      if (score > 0 && v.lang.toLowerCase() === 'vi-vn') score += 15;
     } else {
-      if (name.includes('samantha') || name.includes('aria') || name.includes('jenny')) score += 85;
-      if (name.includes('natural') || name.includes('neural')) score += 80;
-      if (name.includes('google us english')) score += 75;
-      if (v.lang.toLowerCase() === 'en-us') score += 20;
+      if (name.includes('samantha') || name.includes('aria') || name.includes('jenny') || name.includes('ava'))
+        score += 110;
+      if (
+        name.includes('zira') ||
+        name.includes('victoria') ||
+        name.includes('karen') ||
+        name.includes('moira') ||
+        name.includes('tessa') ||
+        name.includes('fiona') ||
+        name.includes('susan') ||
+        name.includes('serena') ||
+        name.includes('kate')
+      )
+        score += 95;
+      if (name.includes('female')) score += 90;
+      if (name.includes('google us english') || name.includes('google uk english female')) score += 85;
+      if (score > 0 && (name.includes('natural') || name.includes('neural'))) score += 30;
+      if (score > 0 && v.lang.toLowerCase() === 'en-us') score += 15;
     }
-    if (!v.localService) score += 10;
     return score;
   };
 
-  return [...matching].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0];
+  const verifiedFemales = matching
+    .map((voice) => ({ voice, score: scoreFemaleVoice(voice) }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  return verifiedFemales[0]?.voice;
 }
 
-function speakWithBrowserFallback(
+export function hasVietnameseVoiceSupport(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (selectFemaleBrowserVoice('vi-VN')) return true;
+  return Date.now() >= ttsUnavailableUntil;
+}
+
+function speakWithFemaleBrowserFallback(
   cleanedText: string,
   sessionId: number,
   options: {
     rate: number;
+    volume: number;
     lang: 'vi-VN' | 'en-US';
+    tone: SpeechTone;
     onEnd?: () => void;
   }
 ) {
   if (sessionId !== speechSessionId) return;
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    updateVoiceStatus({
+      mode: 'visual-only',
+      voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
+      detail: 'Chế độ hỗ trợ hình ảnh dịu nhẹ',
+      notice:
+        'Thiết bị hiện chưa kết nối giọng nữ trực tuyến và chưa cài giọng nữ tiếng Việt trên máy. Bé vẫn có thể học vui vẻ qua hình ảnh và chữ hướng dẫn.',
+    });
+    notifySpeaking(false);
+    options.onEnd?.();
+    return;
+  }
+
+  const femaleVoice = selectFemaleBrowserVoice(options.lang);
+  if (!femaleVoice) {
+    // STRICT RULE: Never fall back to a male voice! Gently continue with visual guidance.
+    updateVoiceStatus({
+      mode: 'visual-only',
+      voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
+      detail: 'Chưa có giọng nữ trên thiết bị (đang giữ chế độ chữ & hình ảnh)',
+      notice:
+        'Ứng dụng luôn ưu tiên giọng nữ cô giáo dịu dàng và không chuyển sang giọng nam. Cô/ba mẹ hãy kiểm tra kết nối mạng để nghe SON CA VOICE trực tuyến nhé.',
+    });
     notifySpeaking(false);
     options.onEnd?.();
     return;
@@ -434,16 +719,18 @@ function speakWithBrowserFallback(
   try {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(cleanedText);
+    utterance.voice = femaleVoice;
     utterance.lang = options.lang;
-    // Slightly slower & undistorted pitch=1.0 ensures maximum clarity on browser voices
-    utterance.rate = Math.min(1.08, Math.max(0.75, options.rate));
-    utterance.pitch = 1.0;
-    utterance.volume = 0.95;
+    const baseRate = options.tone === 'literacy' ? Math.min(options.rate, 0.85) : options.rate;
+    utterance.rate = Math.min(1.04, Math.max(0.78, baseRate));
+    utterance.pitch = 1.04;
+    utterance.volume = Math.min(1, Math.max(0.2, options.volume));
 
-    const matchedVoice = selectBestBrowserVoice(options.lang);
-    if (matchedVoice) {
-      utterance.voice = matchedVoice;
-    }
+    updateVoiceStatus({
+      mode: 'browser-female',
+      voiceLabel: 'SON CA VOICE – Giọng nữ thiết bị',
+      detail: `Đang dùng giọng nữ dự phòng: ${femaleVoice.name}`,
+    });
 
     utterance.onstart = () => {
       if (sessionId === speechSessionId) notifySpeaking(true);
@@ -473,6 +760,7 @@ function playManagedAudioUrl(
   url: string,
   sessionId: number,
   playbackRate: number,
+  volume: number,
   onEnd?: () => void,
   onErrorFallback?: () => void
 ) {
@@ -480,9 +768,8 @@ function playManagedAudioUrl(
   try {
     const audio = new Audio(url);
     activeAudioEl = audio;
-    audio.volume = 0.95;
-    // Keep pitch natural while honoring child's preferred speech speed
-    const clampedRate = Math.min(1.14, Math.max(0.82, playbackRate));
+    audio.volume = Math.min(1, Math.max(0.2, volume));
+    const clampedRate = Math.min(1.12, Math.max(0.82, playbackRate));
     audio.playbackRate = clampedRate;
     if ('preservesPitch' in audio) {
       (audio as HTMLAudioElement & { preservesPitch: boolean }).preservesPitch = true;
@@ -542,6 +829,7 @@ export function speakText(
   options?: {
     enabled?: boolean;
     rate?: number;
+    volume?: number;
     lang?: 'vi-VN' | 'en-US';
     tone?: SpeechTone;
     customAudioDataUrl?: string;
@@ -556,7 +844,8 @@ export function speakText(
 
   const targetLang: 'vi-VN' | 'en-US' = options?.lang ?? 'vi-VN';
   const targetTone: SpeechTone = options?.tone ?? 'instruction';
-  const rate = options?.rate ?? 0.92;
+  const rate = options?.rate ?? 0.9;
+  const volume = options?.volume ?? 0.8;
   const cleaned = sanitizeSpeechText(text, targetLang);
 
   // Stop any currently playing or pending line so two voices NEVER overlap
@@ -565,55 +854,68 @@ export function speakText(
 
   const mySession = speechSessionId;
 
-  // 1. Teacher's custom recorded voice takes top priority
+  // 1. Teacher's real uploaded/recorded voice takes top priority when explicitly provided
   if (options?.customAudioDataUrl) {
     playManagedAudioUrl(
       options.customAudioDataUrl,
       mySession,
       1.0,
+      volume,
       options.onEnd,
       () =>
-        speakWithBrowserFallback(cleaned, mySession, {
+        speakWithFemaleBrowserFallback(cleaned, mySession, {
           rate,
+          volume,
           lang: targetLang,
+          tone: targetTone,
           onEnd: options.onEnd,
         })
     );
     return;
   }
 
-  // Map user speechRate (0.76 = Chậm dịu, 0.92 = Vừa phải, 1.06 = Nhanh nhẹ)
-  // onto natural playbackRate around 1.0 for studio Gemini TTS (which is already slow & crystal clear)
-  const studioPlaybackRate = rate <= 0.8 ? 0.9 : rate >= 1.02 ? 1.08 : 0.98;
-  const cacheKey = `${targetLang}|${targetTone}|${cleaned}`;
+  // Natural playback speed mapping for Gemini studio female voice (0.82 = chậm hơn, 0.90 = dịu dàng vừa phải, 0.98 = nhanh nhẹ)
+  const baseStudioRate = rate <= 0.84 ? 0.9 : rate >= 0.96 ? 1.04 : 0.96;
+  const studioPlaybackRate =
+    targetTone === 'literacy' ? Math.min(baseStudioRate, 0.9) : baseStudioRate;
+  const cacheKey = `v2|${targetLang}|${targetTone}|${cleaned}`;
 
   // 2. Instant playback from client-side studio audio cache
   const cachedUrl = clientTtsUrlCache.get(cacheKey);
   if (cachedUrl) {
-    playManagedAudioUrl(cachedUrl, mySession, studioPlaybackRate, options?.onEnd, () =>
-      speakWithBrowserFallback(cleaned, mySession, {
+    updateVoiceStatus({
+      mode: 'gemini-ai',
+      voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
+      detail: 'Giọng nữ cô giáo mầm non tiếng Việt chuẩn (AI giọng đọc trực tuyến)',
+    });
+    playManagedAudioUrl(cachedUrl, mySession, studioPlaybackRate, volume, options?.onEnd, () =>
+      speakWithFemaleBrowserFallback(cleaned, mySession, {
         rate,
+        volume,
         lang: targetLang,
+        tone: targetTone,
         onEnd: options?.onEnd,
       })
     );
     return;
   }
 
-  // 3. If server TTS is in temporary cooldown (e.g., offline or key unconfigured), use upgraded browser voice immediately
+  // 3. Temporary cooldown if server TTS is offline/unconfigured -> strict female browser fallback
   if (Date.now() < ttsUnavailableUntil) {
-    speakWithBrowserFallback(cleaned, mySession, {
+    speakWithFemaleBrowserFallback(cleaned, mySession, {
       rate,
+      volume,
       lang: targetLang,
+      tone: targetTone,
       onEnd: options?.onEnd,
     });
     return;
   }
 
-  // 4. Request crystal-clear preschool Vietnamese/English studio voice from /api/tts
+  // 4. Request SON CA VOICE female preschool teacher audio from server-side /api/tts
   const controller = new AbortController();
   activeAbortController = controller;
-  const timeoutId = window.setTimeout(() => controller.abort(), 6500);
+  const timeoutId = window.setTimeout(() => controller.abort(), 7500);
 
   fetch('/api/tts', {
     method: 'POST',
@@ -631,8 +933,7 @@ export function speakText(
 
       if (!res.ok) {
         if (res.status === 503) {
-          // Key not configured on server — avoid repeated 503 calls for 2 minutes
-          ttsUnavailableUntil = Date.now() + 120_000;
+          ttsUnavailableUntil = Date.now() + 90_000;
         }
         throw new Error(`TTS HTTP ${res.status}`);
       }
@@ -643,12 +944,20 @@ export function speakText(
         throw new Error('Empty audio blob');
       }
 
+      updateVoiceStatus({
+        mode: 'gemini-ai',
+        voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
+        detail: 'Giọng nữ cô giáo mầm non tiếng Việt chuẩn (AI giọng đọc trực tuyến)',
+      });
+
       const objectUrl = URL.createObjectURL(blob);
       cacheClientAudioUrl(cacheKey, objectUrl);
-      playManagedAudioUrl(objectUrl, mySession, studioPlaybackRate, options?.onEnd, () =>
-        speakWithBrowserFallback(cleaned, mySession, {
+      playManagedAudioUrl(objectUrl, mySession, studioPlaybackRate, volume, options?.onEnd, () =>
+        speakWithFemaleBrowserFallback(cleaned, mySession, {
           rate,
+          volume,
           lang: targetLang,
+          tone: targetTone,
           onEnd: options?.onEnd,
         })
       );
@@ -656,26 +965,47 @@ export function speakText(
     .catch(() => {
       window.clearTimeout(timeoutId);
       if (mySession !== speechSessionId) return;
-      // Seamless fallback to best available browser Vietnamese voice
-      speakWithBrowserFallback(cleaned, mySession, {
+      speakWithFemaleBrowserFallback(cleaned, mySession, {
         rate,
+        volume,
         lang: targetLang,
+        tone: targetTone,
         onEnd: options?.onEnd,
       });
     });
 }
 
-export const ENCOURAGEMENT_PHRASES = [
-  'Bé hãy quan sát thêm một chút nhé!',
-  'Cô Nhung và Sơn Ca tin bé sẽ tìm được câu trả lời đấy!',
-  'Bé thử một cách khác xem nào!',
+// ============================================================================
+// PEDAGOGICAL PRESCHOOL VOICE PHRASES (7 POSITIVE SITUATIONS — ZERO PRESSURE)
+// ============================================================================
+
+export const SONCA_GREETING_SPEECH =
+  'Chào mừng bé đến với thế giới học tập Sơn Ca. Hôm nay mình cùng khám phá thật nhiều điều thú vị nhé!';
+
+export const SONCA_RELAX_SPEECH =
+  'Bé đã học rất chăm chỉ rồi. Mình cùng nghỉ mắt một chút, uống một ngụm nước rồi chơi tiếp nhé!';
+
+export const SONCA_STEM_INTRO_PHRASES = [
+  'Ôi, điều gì sẽ xảy ra khi mình thử nghiệm nhỉ? Bé hãy cùng quan sát thật kỹ nhé!',
+  'Thật thú vị! Bé thử đoán xem chuyện gì sẽ xảy ra tiếp theo nào!',
+];
+
+// Gentle, warm, non-punitive retry phrases (used when child explores another option)
+export const SUPPORT_PHRASES = [
+  'Không sao đâu bé ơi, mình cùng thử lại một lần nữa nhé!',
+  'Bé thử quan sát kỹ thêm một chút nhé!',
+  'Gần đúng rồi, bé thử chọn lại xem nào!',
   'Chúng mình cùng khám phá lại thật vui nhé!',
 ];
 
+// Alias kept for seamless compatibility with all existing activity components
+export const ENCOURAGEMENT_PHRASES = SUPPORT_PHRASES;
+
+// Warm, joyful celebration phrases on completion
 export const CELEBRATION_PHRASES = [
-  'Tuyệt vời quá! Bé đã tìm ra rồi!',
-  'Hoan hô bé! Bé đã khám phá thêm một điều thật thú vị!',
-  'Bé thật chăm chỉ và đang tiến bộ từng ngày!',
+  'Tuyệt vời quá! Bé làm đúng rồi!',
+  'Bé giỏi lắm, mình cùng khám phá tiếp nhé!',
+  'Hoan hô bé đã hoàn thành hoạt động này!',
   'Cảm ơn bé đã cố gắng thật nhiều nhé!',
 ];
 

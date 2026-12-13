@@ -505,9 +505,12 @@ export function createInitialSampleState(): AppState {
       largeVisuals: false,
       fewerOptions: false,
       reduceMotion: false,
-      speechRate: 0.92,
+      speechRate: 0.9,
       soundEnabled: true,
+      backgroundMusicEnabled: false,
       musicEffectsEnabled: true,
+      voiceVolume: 0.8,
+      bgMusicVolume: 0.22,
       iconPriorityMode: false,
       tapInsteadOfDragHint: true,
     },
@@ -557,9 +560,12 @@ export function createCleanEmptyState(): AppState {
       largeVisuals: false,
       fewerOptions: false,
       reduceMotion: false,
-      speechRate: 0.92,
+      speechRate: 0.9,
       soundEnabled: true,
+      backgroundMusicEnabled: false,
       musicEffectsEnabled: true,
+      voiceVolume: 0.8,
+      bgMusicVolume: 0.22,
       iconPriorityMode: false,
       tapInsteadOfDragHint: true,
     },
@@ -610,7 +616,22 @@ export function loadAppState(): AppState {
       caregiverLinks: Array.isArray(parsed.caregiverLinks) ? parsed.caregiverLinks : [],
       messages: Array.isArray(parsed.messages) ? parsed.messages : fallback.messages,
       familyLogs: Array.isArray(parsed.familyLogs) ? parsed.familyLogs : fallback.familyLogs,
-      inclusive: { ...fallback.inclusive, ...(parsed.inclusive ?? {}) },
+      inclusive: {
+        ...fallback.inclusive,
+        ...(parsed.inclusive ?? {}),
+        backgroundMusicEnabled:
+          typeof parsed.inclusive?.backgroundMusicEnabled === 'boolean'
+            ? parsed.inclusive.backgroundMusicEnabled
+            : false,
+        voiceVolume:
+          typeof parsed.inclusive?.voiceVolume === 'number'
+            ? Math.min(1, Math.max(0.2, parsed.inclusive.voiceVolume))
+            : 0.8,
+        bgMusicVolume:
+          typeof parsed.inclusive?.bgMusicVolume === 'number'
+            ? Math.min(0.55, Math.max(0.05, parsed.inclusive.bgMusicVolume))
+            : 0.22,
+      },
       teacherSettings: { ...fallback.teacherSettings, ...(parsed.teacherSettings ?? {}) },
       brand: {
         ...DEFAULT_BRAND_PROFILE,

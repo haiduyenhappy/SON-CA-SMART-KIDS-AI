@@ -550,7 +550,10 @@ export interface InclusiveSettings {
   reduceMotion: boolean;
   speechRate: number;
   soundEnabled: boolean;
+  backgroundMusicEnabled: boolean;
   musicEffectsEnabled: boolean;
+  voiceVolume: number;
+  bgMusicVolume: number;
   iconPriorityMode: boolean;
   tapInsteadOfDragHint: boolean;
 }

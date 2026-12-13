@@ -1,7 +1,7 @@
 import React, { useId } from 'react';
 
 interface SonCaLogoProps {
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'hero' | 'xl';
   customLogoDataUrl?: string;
   className?: string;
   title?: string;
@@ -12,6 +12,7 @@ const SIZE_MAP = {
   sm: 'w-11 h-11',
   md: 'w-14 h-14',
   lg: 'w-20 h-20',
+  hero: 'w-[76px] h-[76px] sm:w-[86px] sm:h-[86px] lg:w-[92px] lg:h-[92px]',
   xl: 'w-28 h-28',
 } as const;
 

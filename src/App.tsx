@@ -34,7 +34,14 @@ import {
   pickNextGardenReward,
   saveAppState,
 } from './utils/storage';
-import { speakText, stopSpeaking, type SpeechTone } from './utils/audio';
+import {
+  SONCA_RELAX_SPEECH,
+  speakText,
+  stopBackgroundMusic,
+  stopSpeaking,
+  syncBackgroundMusic,
+  type SpeechTone,
+} from './utils/audio';
 import { signInWithGoogle, signOutUser, subscribeAuth, testConnection } from './firebase';
 import {
   deleteChildFromCloud,
@@ -318,13 +325,12 @@ function AppContent() {
         const next = prev + 1;
         if (next >= state.teacherSettings.screenTimeReminderMinutes) {
           setScreenTimeBannerOpen(true);
-          speakText(
-            'Bé ơi, chúng mình cùng rời màn hình, vận động và khám phá thế giới xung quanh nhé!',
-            {
-              enabled: state.inclusive.soundEnabled,
-              rate: state.inclusive.speechRate,
-            }
-          );
+          speakText(SONCA_RELAX_SPEECH, {
+            enabled: state.inclusive.soundEnabled,
+            rate: state.inclusive.speechRate,
+            volume: state.inclusive.voiceVolume,
+            tone: 'relax',
+          });
         }
         return next;
       });
@@ -340,6 +346,7 @@ function AppContent() {
     state.teacherSettings.screenTimeReminderMinutes,
     state.inclusive.soundEnabled,
     state.inclusive.speechRate,
+    state.inclusive.voiceVolume,
   ]);
 
   useEffect(() => {
@@ -348,16 +355,32 @@ function AppContent() {
     }
   }, [state.inclusive.soundEnabled]);
 
+  // Sync gentle preschool background music (auto-ducks while teacher voice speaks; never auto-plays when disabled)
+  useEffect(() => {
+    syncBackgroundMusic({
+      enabled: state.inclusive.backgroundMusicEnabled,
+      volume: state.inclusive.bgMusicVolume,
+    });
+  }, [state.inclusive.backgroundMusicEnabled, state.inclusive.bgMusicVolume]);
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+      stopBackgroundMusic();
+    };
+  }, []);
+
   const handleSpeak = useCallback(
     (text: string, tone: SpeechTone = 'instruction', customAudioDataUrl?: string) => {
       speakText(text, {
         enabled: state.inclusive.soundEnabled,
         rate: state.inclusive.speechRate,
+        volume: state.inclusive.voiceVolume,
         tone,
         customAudioDataUrl,
       });
     },
-    [state.inclusive.soundEnabled, state.inclusive.speechRate]
+    [state.inclusive.soundEnabled, state.inclusive.speechRate, state.inclusive.voiceVolume]
   );
 
   // =========================================================================
@@ -1027,6 +1050,7 @@ function AppContent() {
               inclusive: { ...prev.inclusive, soundEnabled: !prev.inclusive.soundEnabled },
             }))
           }
+          onOpenAudioSettings={() => setInclusiveOpen(true)}
           onBack={handleExitActivity}
           onGoHome={() => handleExitActivity()}
           hasNextActivity={hasNextInQueue}
@@ -1045,6 +1069,7 @@ function AppContent() {
               inclusive: { ...prev.inclusive, soundEnabled: !prev.inclusive.soundEnabled },
             }))
           }
+          onOpenAudioSettings={() => setInclusiveOpen(true)}
           onSelectSpace={(space) => {
             stopSpeaking();
             setActiveSpace(space);
@@ -1195,6 +1220,7 @@ function AppContent() {
                 returnSpace: 'teacher',
               })
             }
+            onOpenAudioSettings={() => setInclusiveOpen(true)}
             onOpenAbout={() => setActiveSpace('about')}
             onExitSpace={() => {
               stopSpeaking();
@@ -1253,6 +1279,7 @@ function AppContent() {
             onSendFamilyMessage={handleSendFamilyMessage}
             onLogFamilyHomeActivity={handleLogFamilyHomeActivity}
             onLinkAnotherCode={() => setFamilyForceGate(true)}
+            onOpenAudioSettings={() => setInclusiveOpen(true)}
             onOpenAbout={() => setActiveSpace('about')}
             onExitSpace={() => {
               stopSpeaking();
@@ -1263,7 +1290,7 @@ function AppContent() {
         )
       )}
 
-      {/* Inclusive Education Settings Drawer */}
+      {/* Inclusive Education & SON CA VOICE Settings Drawer */}
       <InclusiveDrawer
         open={inclusiveOpen}
         settings={state.inclusive}
@@ -1276,11 +1303,7 @@ function AppContent() {
         open={screenTimeBannerOpen}
         minutesElapsed={minutesElapsed}
         customMascotDataUrl={brand.customMascotDataUrl}
-        onSpeakReminder={() =>
-          handleSpeak(
-            'Bé ơi, chúng mình cùng rời màn hình, vận động và khám phá thế giới xung quanh nhé!'
-          )
-        }
+        onSpeakReminder={() => handleSpeak(SONCA_RELAX_SPEECH, 'relax')}
         onDismiss={() => {
           setScreenTimeBannerOpen(false);
           setMinutesElapsed(0);

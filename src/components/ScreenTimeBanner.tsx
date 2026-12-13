@@ -32,8 +32,8 @@ export const ScreenTimeBanner: React.FC<ScreenTimeBannerProps> = ({
           <span>Giờ nghỉ mắt và vận động cùng Sơn Ca ({minutesElapsed} phút rồi!)</span>
         </div>
 
-        <h2 id="screen-time-title" className="text-2xl font-display font-bold text-[#1E293B] mb-4">
-          “Bé ơi, chúng mình cùng rời màn hình, vận động và khám phá thế giới xung quanh nhé!”
+        <h2 id="screen-time-title" className="text-2xl font-display font-bold text-[#1E293B] mb-4 leading-snug">
+          “Bé đã học rất chăm chỉ rồi. Mình cùng nghỉ mắt một chút, uống một ngụm nước rồi chơi tiếp nhé!”
         </h2>
 
         <SonCaMascot

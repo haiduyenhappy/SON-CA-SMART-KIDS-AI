@@ -7,6 +7,7 @@ import {
   Minimize2,
   Printer,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   Volume2,
   VolumeX,
@@ -51,6 +52,7 @@ interface ActivityPlayerProps {
   guestMode?: boolean;
   teacherAssignmentNote?: string;
   onToggleSound: () => void;
+  onOpenAudioSettings?: () => void;
   onBack: (summary?: {
     completed: boolean;
     attempts: number;
@@ -90,6 +92,13 @@ function getDefaultSonCaMood(activity: ActivityItem): SonCaMood {
   return 'quan_sat';
 }
 
+function getActivityIntroTone(activity: ActivityItem) {
+  if (activity.payload.kind === 'stem_lab' || activity.worldId === 4) return 'stem' as const;
+  if (activity.payload.kind === 'storybook' || activity.worldId === 6) return 'story' as const;
+  if (activity.worldId === 2 || activity.worldId === 1) return 'literacy' as const;
+  return 'instruction' as const;
+}
+
 export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
   activity,
   brand,
@@ -98,6 +107,7 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
   guestMode = false,
   teacherAssignmentNote,
   onToggleSound,
+  onOpenAudioSettings,
   onBack,
   onNextActivity,
   hasNextActivity,
@@ -149,7 +159,8 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
       speakText(activity.voiceInstruction, {
         enabled: inclusiveRef.current.soundEnabled,
         rate: inclusiveRef.current.speechRate,
-        tone: 'instruction',
+        volume: inclusiveRef.current.voiceVolume,
+        tone: getActivityIntroTone(activity),
         customAudioDataUrl: activity.customAudioDataUrl,
       });
     } else {
@@ -172,7 +183,12 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
     speakText(mascotMessage, {
       enabled: inclusive.soundEnabled,
       rate: inclusive.speechRate,
-      tone: completedReward ? 'encouragement' : hintActive ? 'hint' : 'instruction',
+      volume: inclusive.voiceVolume,
+      tone: completedReward
+        ? 'encouragement'
+        : hintActive
+        ? 'hint'
+        : getActivityIntroTone(activity),
       customAudioDataUrl:
         mascotMessage === activity.voiceInstruction ? activity.customAudioDataUrl : undefined,
     });
@@ -187,6 +203,7 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
     speakText(activity.hintText, {
       enabled: inclusive.soundEnabled,
       rate: inclusive.speechRate,
+      volume: inclusive.voiceVolume,
       tone: 'hint',
     });
   };
@@ -198,7 +215,8 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
     speakText(msg, {
       enabled: inclusive.soundEnabled,
       rate: inclusive.speechRate,
-      tone: 'encouragement',
+      volume: inclusive.voiceVolume,
+      tone: 'support',
     });
   };
 
@@ -230,6 +248,7 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
     speakText(praise, {
       enabled: inclusive.soundEnabled,
       rate: inclusive.speechRate,
+      volume: inclusive.voiceVolume,
       tone: 'encouragement',
       customAudioDataUrl: brand.teacherEncouragementAudioUrl,
     });
@@ -250,7 +269,8 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
       speakText(activity.voiceInstruction, {
         enabled: inclusive.soundEnabled,
         rate: inclusive.speechRate,
-        tone: 'instruction',
+        volume: inclusive.voiceVolume,
+        tone: getActivityIntroTone(activity),
         customAudioDataUrl: activity.customAudioDataUrl,
       });
     }
@@ -386,6 +406,17 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
                 <VolumeX className="w-5 h-5 text-[#94A3B8]" />
               )}
             </button>
+            {onOpenAudioSettings && (
+              <button
+                type="button"
+                onClick={onOpenAudioSettings}
+                className="toy-btn-soft w-11 h-11 rounded-2xl text-[#206B60] flex items-center justify-center cursor-pointer"
+                aria-label="Mở cài đặt Âm thanh cùng bé"
+                title="Âm thanh cùng bé – SON CA VOICE"
+              >
+                <SlidersHorizontal className="w-5 h-5" />
+              </button>
+            )}
             {presentationMode && (
               <>
                 <button

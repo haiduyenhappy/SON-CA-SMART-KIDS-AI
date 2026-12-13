@@ -165,10 +165,18 @@ export const ChildSpaceView: React.FC<ChildSpaceViewProps> = ({
             : 'Hôm nay bé muốn khám phá thế giới kỳ diệu nào cùng bạn Sơn Ca?'
         }`;
 
+  // Privacy-safe spoken greeting: avoids transmitting child's personal name to server TTS
+  const spokenGreetingText =
+    mode === 'guest'
+      ? greetingText
+      : pendingCount > 0
+      ? `Chào bé yêu! Cô Nhung có gửi ${pendingCount} hoạt động thú vị cho bé hôm nay đó!`
+      : 'Chào bé yêu! Hôm nay bé muốn khám phá thế giới kỳ diệu nào cùng bạn Sơn Ca?';
+
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#F0F9FF] via-[#FFFDF8] to-[#ECFDF5]">
+    <div className="min-h-screen bg-gradient-to-b from-[#E5F3FF]/70 via-[#FFFDF8] to-[#E3F3E9]/70">
       {/* Dedicated Child Space Header — Pure Child Experience */}
-      <header className="sticky top-0 z-30 bg-white/94 backdrop-blur-md border-b-2 border-[#BAE6FD] shadow-[0_6px_20px_-10px_rgba(2,132,199,0.2)] no-print">
+      <header className="sticky top-0 z-30 bg-white/92 backdrop-blur-md border-b-2 border-[#B9E2FA] shadow-[0_8px_24px_-12px_rgba(32,107,96,0.18)] no-print">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           {/* Child identity badge */}
           <button
@@ -239,8 +247,8 @@ export const ChildSpaceView: React.FC<ChildSpaceViewProps> = ({
               type="button"
               onClick={onOpenInclusive}
               className="w-11 h-11 rounded-2xl bg-[#DCFCE7] text-[#15803D] hover:bg-[#BBF7D0] flex items-center justify-center cursor-pointer"
-              aria-label="Hỗ trợ hiển thị cho bé"
-              title="Tùy chỉnh cỡ hình & tốc độ đọc"
+              aria-label="Âm thanh cùng bé và hỗ trợ hiển thị"
+              title="Âm thanh cùng bé & Tùy chỉnh thân thiện"
             >
               <Accessibility className="w-5 h-5" />
             </button>
@@ -292,32 +300,33 @@ export const ChildSpaceView: React.FC<ChildSpaceViewProps> = ({
         {tab === 'home' && (
           <div className="space-y-8">
             {/* Hero Greeting Card */}
-            <section className="bg-white rounded-[32px] border-2 border-[#BAE6FD] p-5 sm:p-7 shadow-[0_14px_34px_-16px_rgba(2,132,199,0.2)] flex flex-col md:flex-row items-center gap-5">
+            <section className="bg-gradient-to-br from-white via-[#F8FDFF] to-[#EDF9F2] rounded-[32px] border-2 border-[#B9E2FA] p-5 sm:p-7 shadow-[0_18px_38px_-18px_rgba(32,107,96,0.2)] flex flex-col md:flex-row items-center gap-5">
               <div className="shrink-0">
                 <SonCaMascot
                   mood="chao"
                   size="lg"
+                  avatarOnly
                   reduceMotion={inclusive.reduceMotion}
                   customMascotDataUrl={brand.customMascotDataUrl}
-                  onSpeak={() => onSpeakText(greetingText, 'greeting')}
+                  onSpeak={() => onSpeakText(spokenGreetingText, 'greeting')}
                 />
               </div>
 
-              <div className="flex-1 text-center md:text-left space-y-3">
-                <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-2xl bg-[#E0F2FE] text-[#0369A1] text-xs font-bold">
-                  <Sparkles className="w-3.5 h-3.5" />
+              <div className="flex-1 text-center md:text-left space-y-2.5">
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0E5E8A]">
+                  <Sparkles className="w-3.5 h-3.5 text-[#F5C76B]" />
                   {mode === 'guest'
-                    ? 'Chế độ trải nghiệm tự do (không lưu vào hồ sơ bé khác)'
+                    ? 'Chế độ trải nghiệm tự do'
                     : `Không gian học vui của ${activeChild.name}`}
-                </div>
-                <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#1E293B] leading-snug">
+                </p>
+                <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#206B60] leading-snug">
                   {greetingText}
                 </h1>
 
                 <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-1">
                   <button
                     type="button"
-                    onClick={() => onSpeakText(greetingText, 'greeting')}
+                    onClick={() => onSpeakText(spokenGreetingText, 'greeting')}
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] font-display font-bold text-sm cursor-pointer"
                   >
                     <Volume2 className="w-4 h-4" />
@@ -522,7 +531,7 @@ export const ChildSpaceView: React.FC<ChildSpaceViewProps> = ({
                       setTab('explore');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className={`group text-left bg-white rounded-[26px] border-2 ${world.borderSoft} hover:border-[#0284C7] p-3 shadow-sm hover:shadow-md transition-all flex flex-col gap-2.5 cursor-pointer`}
+                    className={`toy-island group text-left bg-white rounded-[28px] border-2 ${world.borderSoft} hover:border-[#38BDF8] p-3 flex flex-col gap-2.5 cursor-pointer`}
                   >
                     <WorldIllustration3D
                       world={world}

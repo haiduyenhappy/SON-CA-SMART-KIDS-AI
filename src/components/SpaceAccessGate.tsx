@@ -142,21 +142,21 @@ export const SpaceAccessGate: React.FC<SpaceAccessGateProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#FFFDF8] via-[#F7FCFB] to-[#FFF8EE] py-6 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-3xl mx-auto space-y-6">
+    <div className="min-h-screen bg-gradient-to-b from-[#E5F3FF]/45 via-[#FFFDF8] to-[#FFF5E1]/70 py-5 px-4 sm:px-6 lg:px-8 flex flex-col justify-between">
+      <div className="max-w-3xl w-full mx-auto space-y-5 flex-1 flex flex-col justify-between">
         {/* Top bar */}
         <div className="flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={onBackWelcome}
-            className="toy-btn-soft inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-display font-bold text-[#21635B] cursor-pointer"
+            className="toy-btn-soft inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-display font-bold text-[#206B60] cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             Quay về màn hình chính
           </button>
           <div className="flex items-center gap-2">
             <SonCaLogo size="sm" customLogoDataUrl={brand.customLogoDataUrl} />
-            <span className="font-display font-bold text-sm sm:text-base text-[#21635B]">
+            <span className="font-display font-bold text-sm sm:text-base text-[#206B60]">
               {brand.appName}
             </span>
           </div>
@@ -164,17 +164,18 @@ export const SpaceAccessGate: React.FC<SpaceAccessGateProps> = ({
 
         {/* CHILD SPACE ACCESS GATE */}
         {targetSpace === 'child' && (
-          <div className="bg-white rounded-[32px] border-2 border-[#BAE6FD] p-6 sm:p-8 shadow-lg space-y-6">
+          <div className="bg-white/95 backdrop-blur-md rounded-[32px] border-2 border-[#B9E2FA] p-6 sm:p-8 shadow-[0_20px_42px_-20px_rgba(32,107,96,0.2)] space-y-6 my-auto">
             <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
               <SonCaMascot
                 mood="chao"
                 size="md"
+                avatarOnly
                 customMascotDataUrl={brand.customMascotDataUrl}
               />
               <div className="space-y-1">
-                <span className="inline-block px-3 py-1 rounded-xl bg-[#E0F2FE] text-[#0369A1] text-xs font-bold">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#0E5E8A]">
                   BÉ CÙNG KHÁM PHÁ
-                </span>
+                </p>
                 <h1 className="font-display font-bold text-2xl text-[#1E293B]">
                   Mở không gian học vui cho bé
                 </h1>
@@ -285,17 +286,18 @@ export const SpaceAccessGate: React.FC<SpaceAccessGateProps> = ({
 
         {/* TEACHER SPACE ACCESS GATE */}
         {targetSpace === 'teacher' && (
-          <div className="bg-white rounded-[32px] border-2 border-[#99D6CE] p-6 sm:p-8 shadow-lg space-y-6">
+          <div className="bg-white/95 backdrop-blur-md rounded-[32px] border-2 border-[#A7DBD4] p-6 sm:p-8 shadow-[0_20px_42px_-20px_rgba(32,107,96,0.2)] space-y-6 my-auto">
             <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
               <SonCaMascot
                 mood="doc_sach"
                 size="md"
+                avatarOnly
                 customMascotDataUrl={brand.customMascotDataUrl}
               />
               <div className="space-y-1">
-                <span className="inline-block px-3 py-1 rounded-xl bg-[#E6F7F5] text-[#21635B] text-xs font-bold">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#206B60]">
                   GÓC HỌC LIỆU CỦA CÔ NHUNG
-                </span>
+                </p>
                 <h1 className="font-display font-bold text-2xl text-[#1E293B]">
                   Đăng nhập không gian sư phạm của cô
                 </h1>
@@ -357,17 +359,18 @@ export const SpaceAccessGate: React.FC<SpaceAccessGateProps> = ({
 
         {/* FAMILY SPACE ACCESS GATE */}
         {targetSpace === 'family' && (
-          <div className="bg-white rounded-[32px] border-2 border-[#FDBA74] p-6 sm:p-8 shadow-lg space-y-6">
+          <div className="bg-white/95 backdrop-blur-md rounded-[32px] border-2 border-[#F7CCB4] p-6 sm:p-8 shadow-[0_20px_42px_-20px_rgba(220,106,53,0.18)] space-y-6 my-auto">
             <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
               <SonCaMascot
                 mood="dong_vien"
                 size="md"
+                avatarOnly
                 customMascotDataUrl={brand.customMascotDataUrl}
               />
               <div className="space-y-1">
-                <span className="inline-block px-3 py-1 rounded-xl bg-[#FFF3E0] text-[#B45309] text-xs font-bold">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#9A421E]">
                   GIA ĐÌNH CÙNG BÉ
-                </span>
+                </p>
                 <h1 className="font-display font-bold text-2xl text-[#1E293B]">
                   Kết nối riêng tư cùng hành trình của bé
                 </h1>

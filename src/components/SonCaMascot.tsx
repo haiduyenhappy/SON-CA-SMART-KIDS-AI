@@ -333,7 +333,8 @@ export const SonCaMascot: React.FC<SonCaMascotProps> = ({
         {/* Họa tiết sao vàng nhỏ trên khăn quàng */}
         <circle cx="94" cy="109" r="2.2" fill="#F5C76B" />
 
-        {/* Đầu Chim Sơn Ca 3D tròn ấm áp */}
+        {/* Đầu Chim Sơn Ca 3D tròn ấm áp + nghiêng đầu thân thiện khi chào */}
+        <g className={!reduceMotion && isWaving ? 'animate-head-tilt' : ''}>
         <ellipse cx="78" cy="64" rx="34" ry="30" fill={`url(#sc-feather-${uid})`} />
         {/* Ánh sáng bóng nhẹ trên trán */}
         <ellipse cx="69" cy="45" rx="14" ry="6.5" fill="#FFFFFF" opacity="0.72" />
@@ -372,13 +373,17 @@ export const SonCaMascot: React.FC<SonCaMascotProps> = ({
                 <path d="M87 49 Q94 45 100 50" fill="none" stroke="#855B19" strokeWidth="2.2" strokeLinecap="round" />
               </>
             )}
-            <ellipse cx="63" cy="62" rx="6.3" ry="7" fill="#1E293B" />
-            <circle cx="61" cy="59.4" r="2.4" fill="#FFFFFF" />
-            <circle cx="65.5" cy="64.5" r="1.2" fill="#FFF5E1" />
+            <g className={reduceMotion ? '' : 'animate-eye-blink'}>
+              <ellipse cx="63" cy="62" rx="6.3" ry="7" fill="#1E293B" />
+              <circle cx="61" cy="59.4" r="2.4" fill="#FFFFFF" />
+              <circle cx="65.5" cy="64.5" r="1.2" fill="#FFF5E1" />
+            </g>
 
-            <ellipse cx="93" cy="62" rx="6.3" ry="7" fill="#1E293B" />
-            <circle cx="91" cy="59.4" r="2.4" fill="#FFFFFF" />
-            <circle cx="95.5" cy="64.5" r="1.2" fill="#FFF5E1" />
+            <g className={reduceMotion ? '' : 'animate-eye-blink'}>
+              <ellipse cx="93" cy="62" rx="6.3" ry="7" fill="#1E293B" />
+              <circle cx="91" cy="59.4" r="2.4" fill="#FFFFFF" />
+              <circle cx="95.5" cy="64.5" r="1.2" fill="#FFF5E1" />
+            </g>
           </g>
         )}
 
@@ -412,6 +417,7 @@ export const SonCaMascot: React.FC<SonCaMascotProps> = ({
               strokeLinejoin="round"
             />
           )}
+        </g>
         </g>
 
         {/* =====================================================

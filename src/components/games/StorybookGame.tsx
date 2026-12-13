@@ -38,16 +38,26 @@ export const StorybookGame: React.FC<StorybookGameProps> = ({
       speakText(currentPage.narration, {
         enabled: inclusive.soundEnabled,
         rate: inclusive.speechRate,
+        volume: inclusive.voiceVolume,
         tone: 'story',
       });
     } else if (showQuiz) {
       speakText(payload.reflectionQuestion, {
         enabled: inclusive.soundEnabled,
         rate: inclusive.speechRate,
+        volume: inclusive.voiceVolume,
         tone: 'question',
       });
     }
-  }, [pageIdx, showQuiz, currentPage, payload.reflectionQuestion, inclusive.soundEnabled, inclusive.speechRate]);
+  }, [
+    pageIdx,
+    showQuiz,
+    currentPage,
+    payload.reflectionQuestion,
+    inclusive.soundEnabled,
+    inclusive.speechRate,
+    inclusive.voiceVolume,
+  ]);
 
   if (showQuiz) {
     return (
@@ -65,6 +75,7 @@ export const StorybookGame: React.FC<StorybookGameProps> = ({
               speakText(payload.reflectionQuestion, {
                 enabled: inclusive.soundEnabled,
                 rate: inclusive.speechRate,
+                volume: inclusive.voiceVolume,
                 tone: 'question',
               })
             }
@@ -158,6 +169,7 @@ export const StorybookGame: React.FC<StorybookGameProps> = ({
             speakText(currentPage.narration, {
               enabled: inclusive.soundEnabled,
               rate: inclusive.speechRate,
+              volume: inclusive.voiceVolume,
               tone: 'story',
             })
           }

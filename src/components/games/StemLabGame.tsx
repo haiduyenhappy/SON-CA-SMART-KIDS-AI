@@ -72,7 +72,8 @@ export const StemLabGame: React.FC<StemLabGameProps> = ({
     speakText(item.explanation, {
       enabled: inclusive.soundEnabled,
       rate: inclusive.speechRate,
-      tone: 'instruction',
+      volume: inclusive.voiceVolume,
+      tone: 'stem',
     });
   };
 
@@ -256,7 +257,8 @@ export const StemLabGame: React.FC<StemLabGameProps> = ({
                 speakText(payload.observePrompt, {
                   enabled: inclusive.soundEnabled,
                   rate: inclusive.speechRate,
-                  tone: 'instruction',
+                  volume: inclusive.voiceVolume,
+                  tone: 'stem',
                 })
               }
               className="toy-btn-soft inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-[#0369A1] cursor-pointer"
@@ -298,7 +300,8 @@ export const StemLabGame: React.FC<StemLabGameProps> = ({
               speakText(payload.predictQuestion, {
                 enabled: inclusive.soundEnabled,
                 rate: inclusive.speechRate,
-                tone: 'question',
+                volume: inclusive.voiceVolume,
+                tone: 'stem',
               })
             }
             className="toy-btn-soft inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-[#0369A1] cursor-pointer"
@@ -425,7 +428,8 @@ export const StemLabGame: React.FC<StemLabGameProps> = ({
                 speakText(payload.sharePrompt, {
                   enabled: inclusive.soundEnabled,
                   rate: inclusive.speechRate,
-                  tone: 'question',
+                  volume: inclusive.voiceVolume,
+                  tone: 'stem',
                 })
               }
               className="toy-btn-soft inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-[#6B21A8] cursor-pointer"

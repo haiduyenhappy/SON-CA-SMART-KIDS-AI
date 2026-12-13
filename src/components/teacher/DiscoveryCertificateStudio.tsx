@@ -127,11 +127,11 @@ export const DiscoveryCertificateStudio: React.FC<DiscoveryCertificateStudioProp
     // 4. Header Brand Identity
     ctx.textAlign = 'center';
     ctx.fillStyle = brand.colors.primary || '#328A80';
-    ctx.font = 'bold 28px "Fredoka", "Nunito", sans-serif';
+    ctx.font = 'bold 28px "Baloo 2", "Nunito", Arial, sans-serif';
     ctx.fillText(`${brand.appName}  ·  ${brand.appVietnameseTitle}`, 700, 128);
 
     ctx.fillStyle = '#B47412';
-    ctx.font = 'bold 21px "Nunito", sans-serif';
+    ctx.font = 'bold 21px "Nunito", Arial, sans-serif';
     ctx.fillText(brand.tagline, 700, 164);
 
     // 5. Bespoke Vector Chim Sơn Ca Mascot Emblem (cream-yellow feathers, teal scarf, open book & star)
@@ -215,7 +215,7 @@ export const DiscoveryCertificateStudio: React.FC<DiscoveryCertificateStudioProp
     ctx.fillText('PHIẾU GHI NHẬN HÀNH TRÌNH KHÁM PHÁ', 700, 326);
 
     ctx.fillStyle = activeTemplate.accentHex;
-    ctx.font = 'bold 56px "Fredoka", "Nunito", sans-serif';
+    ctx.font = 'bold 56px "Baloo 2", "Nunito", Arial, sans-serif';
     ctx.fillText(activeTemplate.title.toUpperCase(), 700, 396);
 
     // 6. Child Name Ribbon
@@ -227,11 +227,11 @@ export const DiscoveryCertificateStudio: React.FC<DiscoveryCertificateStudioProp
     ctx.stroke();
 
     ctx.fillStyle = '#64748B';
-    ctx.font = 'bold 22px "Nunito", sans-serif';
+    ctx.font = 'bold 22px "Nunito", Arial, sans-serif';
     ctx.fillText('Thân tặng bạn nhỏ đáng yêu', 700, 466);
 
     ctx.fillStyle = '#1E293B';
-    ctx.font = 'bold 46px "Fredoka", "Nunito", sans-serif';
+    ctx.font = 'bold 46px "Baloo 2", "Nunito", Arial, sans-serif';
     ctx.fillText(customChildName.trim() || 'Bé Yêu', 700, 522);
 
     // 7. Encouraging Effort Note (Wrapped neatly)
@@ -273,10 +273,10 @@ export const DiscoveryCertificateStudio: React.FC<DiscoveryCertificateStudioProp
 
     ctx.textAlign = 'right';
     ctx.fillStyle = '#21635B';
-    ctx.font = 'bold 26px "Fredoka", "Nunito", sans-serif';
+    ctx.font = 'bold 26px "Baloo 2", "Nunito", Arial, sans-serif';
     ctx.fillText(`Người đồng hành: ${brand.authorTitleName}`, 1250, 822);
     ctx.fillStyle = '#475569';
-    ctx.font = 'bold 21px "Nunito", sans-serif';
+    ctx.font = 'bold 21px "Nunito", Arial, sans-serif';
     ctx.fillText(`${brand.schoolName} · ${brand.locality}`, 1250, 858);
 
     const dataUrl = canvas.toDataURL('image/png');
