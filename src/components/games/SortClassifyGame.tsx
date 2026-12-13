@@ -7,7 +7,9 @@ import {
   playDropPlaceSound,
   playGentleTryAgain,
   playPatternCompleteSound,
+  speakText,
 } from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 interface SortClassifyGameProps {
   payload: SortClassifyPayload;
@@ -84,11 +86,33 @@ export const SortClassifyGame: React.FC<SortClassifyGameProps> = ({
 
   const hintItem = hintActive ? remaining[0] : undefined;
 
+  const sortGuideText =
+    'Bé có thể kéo thả hoặc chạm vào món đồ rồi chạm vào chiếc giỏ phù hợp nhé!';
+
   return (
     <div className="space-y-6">
-      <p className="text-center text-sm sm:text-base font-bold text-[#475569]">
-        Bé có thể <strong>kéo thả</strong> hoặc <strong>chạm vào món đồ rồi chạm vào chiếc giỏ</strong> phù hợp nhé!
-      </p>
+      <div className="flex flex-col items-center gap-2 text-center">
+        <p className="text-sm sm:text-base font-bold text-[#475569]">
+          Bé có thể <strong>kéo thả</strong> hoặc <strong>chạm vào món đồ rồi chạm vào chiếc giỏ</strong> phù hợp nhé!
+        </p>
+        <VoiceSpeakerButton
+          sourceId="sort-classify-guide"
+          onClick={() =>
+            speakText(sortGuideText, {
+              enabled: inclusive.soundEnabled,
+              rate: inclusive.speechRate,
+              volume: inclusive.voiceVolume,
+              tone: 'instruction',
+              sourceId: 'sort-classify-guide',
+              userTriggered: true,
+            })
+          }
+          label="Nghe hướng dẫn"
+          size="sm"
+          variant="soft"
+          reduceMotion={inclusive.reduceMotion}
+        />
+      </div>
 
       {/* Remaining Items Tray */}
       <div className="bg-white border-2 border-[#E2E8F0] rounded-3xl p-5 min-h-[120px] flex flex-wrap items-center justify-center gap-3">

@@ -21,7 +21,7 @@ export const DEFAULT_BRAND_PROFILE: BrandProfile = {
   teacherCornerSubtitle:
     'Nơi những ý tưởng giáo dục trở thành niềm vui khám phá của trẻ.',
   greetingSpeech:
-    'Chào mừng bé đến với thế giới học tập Sơn Ca. Hôm nay mình cùng khám phá thật nhiều điều thú vị nhé!',
+    'Xin chào bé yêu! Cô rất vui khi được gặp con. Hôm nay, cô và bé sẽ cùng bạn Sơn Ca khám phá thật nhiều điều kỳ diệu nhé!',
   year: '2026',
   colors: {
     primary: '#328A80', // Xanh Sơn Ca

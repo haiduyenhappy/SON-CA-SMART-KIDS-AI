@@ -10,6 +10,7 @@ import {
   playPatternCompleteSound,
   speakText,
 } from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 interface MatchPairsGameProps {
   payload: MatchPairsPayload;
@@ -44,16 +45,24 @@ export const MatchPairsGame: React.FC<MatchPairsGameProps> = ({
 
   const isLiteracySymbol = (val: string) => /^[0-9A-Za-zÀ-ỹ\s\-–]{1,8}$/.test(val.trim());
 
-  const handleSelectLeft = (id: string, speakWord?: string, speakLang?: 'vi-VN' | 'en-US') => {
+  const handleSelectLeft = (
+    id: string,
+    leftLabel: string,
+    speakWord?: string,
+    speakLang?: 'vi-VN' | 'en-US'
+  ) => {
     if (matchedIds.includes(id)) return;
     playDragPickSound(inclusive.musicEffectsEnabled);
-    if (speakWord) {
-      speakText(speakWord, {
+    const spoken = (speakWord || leftLabel || '').trim();
+    if (spoken) {
+      speakText(spoken, {
         enabled: inclusive.soundEnabled,
         rate: inclusive.speechRate,
         volume: inclusive.voiceVolume,
         lang: speakLang,
         tone: 'literacy',
+        sourceId: `match-left-${id}`,
+        userTriggered: true,
       });
     }
     setSelectedLeft(id);
@@ -105,11 +114,33 @@ export const MatchPairsGame: React.FC<MatchPairsGameProps> = ({
     ? payload.pairs.find((p) => !matchedIds.includes(p.id))?.id ?? null
     : null;
 
+  const matchGuideText =
+    'Chạm một thẻ ở cột bên trái, sau đó chạm thẻ tương ứng ở cột bên phải để ghép cặp nhé!';
+
   return (
     <div className="space-y-4">
-      <p className="text-center text-sm sm:text-base font-bold text-[#475569]">
-        Chạm 1 thẻ ở cột bên trái, sau đó chạm thẻ tương ứng ở cột bên phải để ghép cặp nhé!
-      </p>
+      <div className="flex flex-col items-center gap-2 text-center">
+        <p className="text-sm sm:text-base font-bold text-[#475569]">
+          Chạm 1 thẻ ở cột bên trái, sau đó chạm thẻ tương ứng ở cột bên phải để ghép cặp nhé!
+        </p>
+        <VoiceSpeakerButton
+          sourceId="match-pairs-guide"
+          onClick={() =>
+            speakText(matchGuideText, {
+              enabled: inclusive.soundEnabled,
+              rate: inclusive.speechRate,
+              volume: inclusive.voiceVolume,
+              tone: 'instruction',
+              sourceId: 'match-pairs-guide',
+              userTriggered: true,
+            })
+          }
+          label="Nghe hướng dẫn"
+          size="sm"
+          variant="soft"
+          reduceMotion={inclusive.reduceMotion}
+        />
+      </div>
 
       <div className="grid grid-cols-2 gap-4 sm:gap-8 max-w-3xl mx-auto">
         {/* Left Column */}
@@ -123,7 +154,7 @@ export const MatchPairsGame: React.FC<MatchPairsGameProps> = ({
               <button
                 key={p.id}
                 type="button"
-                onClick={() => handleSelectLeft(p.id, p.speakWord, p.speakLang)}
+                onClick={() => handleSelectLeft(p.id, p.leftLabel, p.speakWord, p.speakLang)}
                 disabled={isMatched}
                 className={`relative w-full rounded-3xl p-4 sm:p-5 border-3 transition-all flex items-center justify-between gap-3 cursor-pointer active:scale-95 ${
                   isMatched

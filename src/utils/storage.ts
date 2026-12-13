@@ -509,8 +509,8 @@ export function createInitialSampleState(): AppState {
       soundEnabled: true,
       backgroundMusicEnabled: false,
       musicEffectsEnabled: true,
-      voiceVolume: 0.8,
-      bgMusicVolume: 0.22,
+      voiceVolume: 0.9,
+      bgMusicVolume: 0.2,
       iconPriorityMode: false,
       tapInsteadOfDragHint: true,
     },
@@ -564,8 +564,8 @@ export function createCleanEmptyState(): AppState {
       soundEnabled: true,
       backgroundMusicEnabled: false,
       musicEffectsEnabled: true,
-      voiceVolume: 0.8,
-      bgMusicVolume: 0.22,
+      voiceVolume: 0.9,
+      bgMusicVolume: 0.2,
       iconPriorityMode: false,
       tapInsteadOfDragHint: true,
     },
@@ -616,22 +616,55 @@ export function loadAppState(): AppState {
       caregiverLinks: Array.isArray(parsed.caregiverLinks) ? parsed.caregiverLinks : [],
       messages: Array.isArray(parsed.messages) ? parsed.messages : fallback.messages,
       familyLogs: Array.isArray(parsed.familyLogs) ? parsed.familyLogs : fallback.familyLogs,
-      inclusive: {
-        ...fallback.inclusive,
-        ...(parsed.inclusive ?? {}),
-        backgroundMusicEnabled:
-          typeof parsed.inclusive?.backgroundMusicEnabled === 'boolean'
-            ? parsed.inclusive.backgroundMusicEnabled
-            : false,
-        voiceVolume:
-          typeof parsed.inclusive?.voiceVolume === 'number'
-            ? Math.min(1, Math.max(0.2, parsed.inclusive.voiceVolume))
-            : 0.8,
-        bgMusicVolume:
-          typeof parsed.inclusive?.bgMusicVolume === 'number'
-            ? Math.min(0.55, Math.max(0.05, parsed.inclusive.bgMusicVolume))
-            : 0.22,
-      },
+      inclusive: (() => {
+        const saved: Partial<AppState['inclusive']> = parsed.inclusive ?? {};
+        // One-time heal so legacy saved settings with muted sound or 0% volume never silence SON CA VOICE
+        const AUDIO_HEAL_KEY = 'sonca_voice_audio_healed_v3';
+        let needsLegacyHeal = false;
+        try {
+          if (!window.localStorage.getItem(AUDIO_HEAL_KEY)) {
+            needsLegacyHeal = true;
+            window.localStorage.setItem(AUDIO_HEAL_KEY, '1');
+          }
+        } catch {
+          // ignore storage quota errors
+        }
+
+        const rawVol = typeof saved.voiceVolume === 'number' && !Number.isNaN(saved.voiceVolume)
+          ? saved.voiceVolume
+          : 0.9;
+        const safeVoiceVolume =
+          rawVol < 0.2 || (needsLegacyHeal && rawVol < 0.8)
+            ? 0.9
+            : Math.min(1, Math.max(0.2, rawVol));
+
+        const safeSoundEnabled = needsLegacyHeal
+          ? true
+          : typeof saved.soundEnabled === 'boolean'
+          ? saved.soundEnabled
+          : true;
+
+        const rawRate =
+          typeof saved.speechRate === 'number' && !Number.isNaN(saved.speechRate)
+            ? saved.speechRate
+            : 0.9;
+
+        return {
+          ...fallback.inclusive,
+          ...saved,
+          soundEnabled: safeSoundEnabled,
+          speechRate: Math.min(1.05, Math.max(0.78, rawRate)),
+          backgroundMusicEnabled:
+            typeof saved.backgroundMusicEnabled === 'boolean'
+              ? saved.backgroundMusicEnabled
+              : false,
+          voiceVolume: safeVoiceVolume,
+          bgMusicVolume:
+            typeof saved.bgMusicVolume === 'number' && !Number.isNaN(saved.bgMusicVolume)
+              ? Math.min(0.55, Math.max(0.05, saved.bgMusicVolume))
+              : 0.2,
+        };
+      })(),
       teacherSettings: { ...fallback.teacherSettings, ...(parsed.teacherSettings ?? {}) },
       brand: {
         ...DEFAULT_BRAND_PROFILE,

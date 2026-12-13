@@ -11,6 +11,7 @@ import {
 import type { InclusiveSettings } from '../types/app';
 import {
   getVoiceStatus,
+  replayLastSpoken,
   SONCA_GREETING_SPEECH,
   speakText,
   stopBackgroundMusic,
@@ -19,6 +20,7 @@ import {
   syncBackgroundMusic,
   type VoiceStatus,
 } from '../utils/audio';
+import { VoiceSpeakerButton } from './VoiceSpeakerButton';
 
 interface InclusiveDrawerProps {
   open: boolean;
@@ -67,8 +69,8 @@ export const InclusiveDrawer: React.FC<InclusiveDrawerProps> = ({
       soundEnabled: true,
       backgroundMusicEnabled: false,
       musicEffectsEnabled: true,
-      voiceVolume: 0.8,
-      bgMusicVolume: 0.22,
+      voiceVolume: 0.9,
+      bgMusicVolume: 0.2,
       speechRate: 0.9,
     });
   };
@@ -106,14 +108,14 @@ export const InclusiveDrawer: React.FC<InclusiveDrawerProps> = ({
         </div>
 
         {/* ============================================================
-            PHẦN 1: GÓC CÀI ĐẶT "ÂM THANH CÙNG BÉ" — SON CA VOICE
+            PHẦN 1: GÓC CÀI ĐẶT "LỜI CÔ DỊU DÀNG" — SON CA VOICE
            ============================================================ */}
         <section className="rounded-3xl bg-gradient-to-b from-[#F4FBF9] to-[#FFFDF8] border-2 border-[#BFE6E1] p-4 sm:p-5 space-y-4 mb-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display font-bold text-base sm:text-lg text-[#206B60] flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#D4952E]" />
-                Âm thanh cùng bé
+                LỜI CÔ DỊU DÀNG
               </h3>
               <p className="text-xs font-semibold text-[#475569] mt-0.5">
                 {voiceStatus.detail}
@@ -125,7 +127,7 @@ export const InclusiveDrawer: React.FC<InclusiveDrawerProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#CBD5E1] hover:border-[#328A80] text-xs font-bold text-[#334155] cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Khôi phục âm thanh ban đầu
+              Khôi phục âm thanh mặc định
             </button>
           </div>
 
@@ -290,38 +292,62 @@ export const InclusiveDrawer: React.FC<InclusiveDrawerProps> = ({
 
             {/* Instant Voice Preview Buttons */}
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button
-                type="button"
+              <VoiceSpeakerButton
+                sourceId="drawer-preview-vi"
+                label="Nghe thử giọng cô"
+                size="sm"
+                variant="emerald"
+                showPauseWhileSpeaking
+                reduceMotion={settings.reduceMotion}
+                className="flex-1 min-w-[155px]"
                 onClick={() =>
                   speakText(SONCA_GREETING_SPEECH, {
                     enabled: true,
+                    forcePlay: true,
+                    userTriggered: true,
+                    sourceId: 'drawer-preview-vi',
                     rate: settings.speechRate,
                     volume: settings.voiceVolume,
                     lang: 'vi-VN',
                     tone: 'greeting',
                   })
                 }
-                className="flex-1 min-w-[160px] py-2.5 px-3.5 rounded-xl bg-[#EAF7F5] hover:bg-[#D5F0EC] text-[#206B60] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Volume2 className="w-4 h-4" />
-                Nghe thử giọng đọc (Tiếng Việt)
-              </button>
-              <button
-                type="button"
+              />
+              <VoiceSpeakerButton
+                sourceId="drawer-replay-last"
+                label="Nghe cô nói lại"
+                size="sm"
+                variant="warm"
+                reduceMotion={settings.reduceMotion}
+                onClick={() =>
+                  replayLastSpoken({
+                    enabled: true,
+                    forcePlay: true,
+                    sourceId: 'drawer-replay-last',
+                    rate: settings.speechRate,
+                    volume: settings.voiceVolume,
+                  })
+                }
+              />
+              <VoiceSpeakerButton
+                sourceId="drawer-preview-en"
+                label="Thử giọng tiếng Anh"
+                size="sm"
+                variant="sky"
+                reduceMotion={settings.reduceMotion}
                 onClick={() =>
                   speakText('Hello little friend! Look at the happy red apple!', {
                     enabled: true,
+                    forcePlay: true,
+                    userTriggered: true,
+                    sourceId: 'drawer-preview-en',
                     rate: settings.speechRate,
                     volume: settings.voiceVolume,
                     lang: 'en-US',
                     tone: 'greeting',
                   })
                 }
-                className="py-2.5 px-3.5 rounded-xl bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Volume2 className="w-4 h-4" />
-                Thử giọng tiếng Anh
-              </button>
+              />
             </div>
           </div>
 

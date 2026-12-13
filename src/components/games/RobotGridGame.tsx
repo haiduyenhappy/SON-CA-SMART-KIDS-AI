@@ -16,7 +16,9 @@ import {
   playRobotCollectSound,
   playRobotStepSound,
   playTapSound,
+  speakText,
 } from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 type Dir = 'up' | 'down' | 'left' | 'right';
 
@@ -270,9 +272,31 @@ export const RobotGridGame: React.FC<RobotGridGameProps> = ({
         {/* Right: Arrow Cards & Program Queue */}
         <div className="lg:col-span-6 space-y-4">
           <div className="bg-white border-2 border-[#E2E8F0] rounded-3xl p-4">
-            <p className="text-sm font-bold text-[#475569] mb-3">
-              1. Chọn thẻ mũi tên để xếp đường cho Robot:
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <p className="text-sm font-bold text-[#475569]">
+                1. Chọn thẻ mũi tên để xếp đường cho Robot:
+              </p>
+              <VoiceSpeakerButton
+                sourceId="robot-grid-guide"
+                onClick={() =>
+                  speakText(
+                    'Bé hãy chạm các thẻ mũi tên lên, xuống, trái, phải để xếp đường cho bạn Robot về đích, rồi bấm Robot đi nào nhé!',
+                    {
+                      enabled: inclusive.soundEnabled,
+                      rate: inclusive.speechRate,
+                      volume: inclusive.voiceVolume,
+                      tone: 'instruction',
+                      sourceId: 'robot-grid-guide',
+                      userTriggered: true,
+                    }
+                  )
+                }
+                label="Nghe hướng dẫn"
+                size="sm"
+                variant="soft"
+                reduceMotion={inclusive.reduceMotion}
+              />
+            </div>
             <div className="grid grid-cols-4 gap-2">
               {(
                 [

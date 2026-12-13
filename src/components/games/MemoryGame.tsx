@@ -7,7 +7,9 @@ import {
   playPairMatchSound,
   playPatternCompleteSound,
   playTapSound,
+  speakText,
 } from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 interface MemoryGameProps {
   payload: MemoryGamePayload;
@@ -54,15 +56,25 @@ export const MemoryGame: React.FC<MemoryGameProps> = ({
   const [seqUserProgress, setSeqUserProgress] = useState<number>(0);
   const [seqReady, setSeqReady] = useState(false);
 
-  const playSequenceDemo = () => {
+  const playSequenceDemo = (userTriggered = false) => {
     setSeqReady(false);
     setSeqUserProgress(0);
+    // Allow soft audio playback when child explicitly taps "Nghe lại giai điệu",
+    // unless global sound is turned off (in which case gentle visual cue still runs).
+    const allowTone = inclusive.musicEffectsEnabled || (userTriggered && inclusive.soundEnabled);
     payload.items.forEach((item, idx) => {
       setTimeout(() => {
         setSeqPlayingIdx(idx);
-        playGentleTone(item.noteFreq ?? 440 + idx * 90, 0.35, 'triangle', 0.16, inclusive.musicEffectsEnabled);
+        playGentleTone(item.noteFreq ?? 440 + idx * 90, 0.35, 'triangle', 0.14, allowTone);
       }, idx * 780 + 200);
     });
+    if (userTriggered && !allowTone) {
+      speakText('Âm thanh đang tắt, bé nhìn các thẻ sáng lên theo thứ tự hoặc bật loa trên thanh trên nhé!', {
+        enabled: inclusive.soundEnabled,
+        sourceId: 'memory-sequence-demo',
+        userTriggered: true,
+      });
+    }
     setTimeout(() => {
       setSeqPlayingIdx(null);
       setSeqReady(true);
@@ -108,11 +120,33 @@ export const MemoryGame: React.FC<MemoryGameProps> = ({
       }
     };
 
+    const flipGuide =
+      'Bé lật hai thẻ để tìm cặp giống nhau nhé. Không giới hạn thời gian, bé cứ thong thả khám phá!';
+
     return (
       <div className="space-y-4">
-        <p className="text-center text-sm sm:text-base font-bold text-[#475569]">
-          Lật 2 thẻ để tìm cặp giống nhau — không giới hạn thời gian, bé cứ thong thả nhé!
-        </p>
+        <div className="flex flex-col items-center gap-2 text-center">
+          <p className="text-sm sm:text-base font-bold text-[#475569]">
+            Lật 2 thẻ để tìm cặp giống nhau — không giới hạn thời gian, bé cứ thong thả nhé!
+          </p>
+          <VoiceSpeakerButton
+            sourceId="memory-flip-guide"
+            onClick={() =>
+              speakText(flipGuide, {
+                enabled: inclusive.soundEnabled,
+                rate: inclusive.speechRate,
+                volume: inclusive.voiceVolume,
+                tone: 'instruction',
+                sourceId: 'memory-flip-guide',
+                userTriggered: true,
+              })
+            }
+            label="Nghe hướng dẫn"
+            size="sm"
+            variant="soft"
+            reduceMotion={inclusive.reduceMotion}
+          />
+        </div>
         <div
           className={`grid gap-3 sm:gap-4 max-w-2xl mx-auto ${
             flipDeck.length <= 4 ? 'grid-cols-2' : flipDeck.length <= 6 ? 'grid-cols-3' : 'grid-cols-4'
@@ -175,12 +209,36 @@ export const MemoryGame: React.FC<MemoryGameProps> = ({
 
     return (
       <div className="space-y-6">
-        <div className="bg-[#FFFBEB] border-2 border-[#FDE68A] rounded-3xl p-6 text-center">
-          <p className="font-display font-bold text-xl text-[#1E293B] mb-4">
+        <div className="bg-[#FFFBEB] border-2 border-[#FDE68A] rounded-3xl p-6 text-center space-y-3">
+          <p className="font-display font-bold text-xl text-[#1E293B]">
             {missingPhase === 'observe'
               ? 'Bé ngắm thật kỹ các hình trên bàn nhé!'
               : 'Ôi! Có 1 hình vừa đi trốn rồi — Bé đoán xem hình nào biến mất?'}
           </p>
+          <div className="flex justify-center">
+            <VoiceSpeakerButton
+              sourceId="memory-missing-guide"
+              onClick={() =>
+                speakText(
+                  missingPhase === 'observe'
+                    ? 'Bé hãy ngắm thật kỹ các hình trên bàn rồi chạm nút Bé nhớ rồi nhé!'
+                    : 'Ôi, có một hình vừa đi trốn rồi! Bé đoán xem hình nào biến mất nhé!',
+                  {
+                    enabled: inclusive.soundEnabled,
+                    rate: inclusive.speechRate,
+                    volume: inclusive.voiceVolume,
+                    tone: 'question',
+                    sourceId: 'memory-missing-guide',
+                    userTriggered: true,
+                  }
+                )
+              }
+              label="Nghe câu hỏi"
+              size="sm"
+              variant="soft"
+              reduceMotion={inclusive.reduceMotion}
+            />
+          </div>
           <div className="flex flex-wrap items-center justify-center gap-4">
             {visibleNow.map((item) => (
               <div
@@ -274,12 +332,34 @@ export const MemoryGame: React.FC<MemoryGameProps> = ({
       <div className="flex flex-wrap items-center justify-center gap-3">
         <button
           type="button"
-          onClick={playSequenceDemo}
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-base cursor-pointer"
+          onClick={() => playSequenceDemo(true)}
+          className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-base cursor-pointer active:scale-95 transition-transform"
         >
           <Volume2 className="w-5 h-5" />
           {payload.variant === 'sequence_audio' ? 'Nghe lại giai điệu' : 'Xem lại chuỗi hình'}
         </button>
+        <VoiceSpeakerButton
+          sourceId="memory-seq-read"
+          onClick={() =>
+            speakText(
+              `Bé hãy lắng nghe và chạm các thẻ theo thứ tự: ${payload.items
+                .map((i) => i.label)
+                .join(', ')} nhé!`,
+              {
+                enabled: inclusive.soundEnabled,
+                rate: inclusive.speechRate,
+                volume: inclusive.voiceVolume,
+                tone: 'instruction',
+                sourceId: 'memory-seq-read',
+                userTriggered: true,
+              }
+            )
+          }
+          label="Nghe cô đọc thứ tự"
+          size="sm"
+          variant="soft"
+          reduceMotion={inclusive.reduceMotion}
+        />
         <span className="text-sm font-bold text-[#475569] tabular-nums">
           Tiến độ: {seqUserProgress} / {payload.items.length}
         </span>

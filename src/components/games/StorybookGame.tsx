@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Volume2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { InclusiveSettings, StorybookPayload } from '../../types/app';
 import {
   ENCOURAGEMENT_PHRASES,
@@ -9,6 +9,7 @@ import {
   playTapSound,
   speakText,
 } from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 interface StorybookGameProps {
   payload: StorybookPayload;
@@ -40,6 +41,8 @@ export const StorybookGame: React.FC<StorybookGameProps> = ({
         rate: inclusive.speechRate,
         volume: inclusive.voiceVolume,
         tone: 'story',
+        sourceId: `story-page-${pageIdx}`,
+        userTriggered: false,
       });
     } else if (showQuiz) {
       speakText(payload.reflectionQuestion, {
@@ -47,6 +50,8 @@ export const StorybookGame: React.FC<StorybookGameProps> = ({
         rate: inclusive.speechRate,
         volume: inclusive.voiceVolume,
         tone: 'question',
+        sourceId: 'story-quiz-question',
+        userTriggered: false,
       });
     }
   }, [
@@ -69,21 +74,25 @@ export const StorybookGame: React.FC<StorybookGameProps> = ({
           <h3 className="text-xl sm:text-2xl font-display font-bold text-[#1E293B]">
             {payload.reflectionQuestion}
           </h3>
-          <button
-            type="button"
-            onClick={() =>
-              speakText(payload.reflectionQuestion, {
-                enabled: inclusive.soundEnabled,
-                rate: inclusive.speechRate,
-                volume: inclusive.voiceVolume,
-                tone: 'question',
-              })
-            }
-            className="toy-btn-soft inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-[#BE123C] cursor-pointer"
-          >
-            <Volume2 className="w-4 h-4" />
-            Nghe câu hỏi
-          </button>
+          <div className="flex justify-center">
+            <VoiceSpeakerButton
+              sourceId="story-quiz-question"
+              onClick={() =>
+                speakText(payload.reflectionQuestion, {
+                  enabled: inclusive.soundEnabled,
+                  rate: inclusive.speechRate,
+                  volume: inclusive.voiceVolume,
+                  tone: 'question',
+                  sourceId: 'story-quiz-question',
+                  userTriggered: true,
+                })
+              }
+              label="Nghe câu hỏi"
+              size="sm"
+              variant="warm"
+              reduceMotion={inclusive.reduceMotion}
+            />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto">
@@ -163,21 +172,24 @@ export const StorybookGame: React.FC<StorybookGameProps> = ({
           )}
         </div>
 
-        <button
-          type="button"
+        <VoiceSpeakerButton
+          sourceId={`story-page-${pageIdx}`}
           onClick={() =>
             speakText(currentPage.narration, {
               enabled: inclusive.soundEnabled,
               rate: inclusive.speechRate,
               volume: inclusive.voiceVolume,
               tone: 'story',
+              sourceId: `story-page-${pageIdx}`,
+              userTriggered: true,
             })
           }
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/90 hover:bg-white text-[#0369A1] font-bold text-sm shadow-xs cursor-pointer"
-        >
-          <Volume2 className="w-4 h-4" />
-          Nghe lại trang này
-        </button>
+          label="Nghe lại trang này"
+          size="md"
+          variant="soft"
+          showPauseWhileSpeaking
+          reduceMotion={inclusive.reduceMotion}
+        />
       </div>
 
       {/* Page Navigation Controls */}

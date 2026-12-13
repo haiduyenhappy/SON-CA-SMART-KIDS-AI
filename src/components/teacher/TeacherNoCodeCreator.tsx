@@ -1,8 +1,15 @@
 import React, { useState } from 'react';
-import { CheckCircle2, ImagePlus, Mic, Play, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, ImagePlus, Mic, Play, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
 import type { ActivityItem, AgeGroup, DifficultyLevel, WorldId } from '../../types/app';
 import { WORLDS, getWorldMeta } from '../../data';
 import { AGE_LABELS, DIFFICULTY_LABELS } from '../../utils/storage';
+import {
+  ensureVoiceClipCached,
+  prepareVoiceBatch,
+  speakText,
+  type SpeechTone,
+} from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 interface TeacherNoCodeCreatorProps {
   customActivities: ActivityItem[];
@@ -63,6 +70,66 @@ export const TeacherNoCodeCreator: React.FC<TeacherNoCodeCreatorProps> = ({
   ]);
 
   const [notice, setNotice] = useState('');
+  const [voiceSavedNotice, setVoiceSavedNotice] = useState('');
+  const [savingVoice, setSavingVoice] = useState(false);
+
+  const getSuggestedVoiceText = () => {
+    const safeTitle = title.trim() || 'hoạt động vui hôm nay';
+    if (creatorKind === 'story') {
+      return `Mời bé ngồi thật ngoan và cùng lắng nghe câu chuyện "${safeTitle}" cùng cô nhé!`;
+    }
+    if (creatorKind === 'local_encyclopedia') {
+      return `Bé hãy chạm vào từng hình ảnh xinh đẹp trong bức tranh "${safeTitle}" để khám phá điều kỳ diệu nhé!`;
+    }
+    return questionPrompt.trim()
+      ? `${questionPrompt.trim()} Bé hãy quan sát thật kỹ và chạm vào hình phù hợp nhé!`
+      : `Bé hãy quan sát thật kỹ và cùng cô khám phá "${safeTitle}" nhé!`;
+  };
+
+  const getVoiceToneForCreator = (): SpeechTone =>
+    creatorKind === 'story' ? 'story' : creatorKind === 'local_encyclopedia' ? 'stem' : 'instruction';
+
+  const handleAddTeacherVoicePrompt = () => {
+    const suggested = getSuggestedVoiceText();
+    setVoiceInstruction(suggested);
+    setVoiceSavedNotice('Đã gợi ý lời cô dịu dàng — cô có thể chỉnh sửa và bấm "Nghe thử lời cô" nhé!');
+  };
+
+  const handlePreviewTeacherVoice = (sourceId = 'creator-voice-preview') => {
+    const textToSpeak = voiceInstruction.trim() || getSuggestedVoiceText();
+    if (!voiceInstruction.trim()) {
+      setVoiceInstruction(textToSpeak);
+    }
+    speakText(textToSpeak, {
+      enabled: true,
+      forcePlay: true,
+      rate: 0.9,
+      volume: 0.85,
+      tone: getVoiceToneForCreator(),
+      customAudioDataUrl,
+      sourceId,
+      userTriggered: true,
+    });
+  };
+
+  const handleSaveTeacherVoiceClip = async () => {
+    const textToSave = voiceInstruction.trim() || getSuggestedVoiceText();
+    if (!voiceInstruction.trim()) {
+      setVoiceInstruction(textToSave);
+    }
+    setSavingVoice(true);
+    setVoiceSavedNotice('');
+    const status = await ensureVoiceClipCached(textToSave, {
+      lang: 'vi-VN',
+      tone: getVoiceToneForCreator(),
+    });
+    setSavingVoice(false);
+    if (status === 'cached' || status === 'generated') {
+      setVoiceSavedNotice('Đã lưu lời cô vào bộ nhớ sẵn sàng! Khi bé mở hoạt động sẽ nghe mượt mà ngay.');
+    } else {
+      setVoiceSavedNotice('Đã giữ nội dung lời cô trong học liệu. Giọng đọc sẽ tự động phát khi có mạng hoặc giọng nữ trên máy.');
+    }
+  };
 
   const handleUploadOptionImage = (idx: number, file: File | undefined) => {
     if (!file) return;
@@ -227,9 +294,25 @@ export const TeacherNoCodeCreator: React.FC<TeacherNoCodeCreatorProps> = ({
     e.preventDefault();
     const act = buildCustomActivity();
     onSaveCustomActivity(act);
-    setNotice(`Đã lưu học liệu "${act.title}" vào Kho học liệu của cô! Bé có thể chơi ngay bây giờ.`);
+
+    // Tự động chuẩn bị sẵn lời cô cho học liệu mới lưu vào bộ nhớ đệm
+    const voiceBatch: Array<{ text: string; tone: SpeechTone }> = [
+      { text: act.voiceInstruction, tone: getVoiceToneForCreator() },
+    ];
+    if (act.payload.kind === 'tap_select') {
+      voiceBatch.push({ text: act.payload.promptText, tone: 'question' });
+    } else if (act.payload.kind === 'storybook') {
+      act.payload.pages.forEach((p) => voiceBatch.push({ text: p.narration, tone: 'story' }));
+      voiceBatch.push({ text: act.payload.reflectionQuestion, tone: 'question' });
+    } else if (act.payload.kind === 'hotspot_explore') {
+      act.payload.hotspots.forEach((h) => voiceBatch.push({ text: `${h.title}. ${h.fact}`, tone: 'stem' }));
+    }
+    prepareVoiceBatch(voiceBatch).catch(() => {});
+
+    setNotice(`Đã lưu học liệu "${act.title}" cùng lời cô hướng dẫn vào Kho học liệu của cô! Bé có thể chơi ngay bây giờ.`);
     setTitle('');
     setQuestionPrompt('');
+    setVoiceSavedNotice('');
   };
 
   return (
@@ -356,16 +439,61 @@ export const TeacherNoCodeCreator: React.FC<TeacherNoCodeCreatorProps> = ({
           </div>
           <div>
             <label className="block text-xs font-bold text-[#475569] mb-1">
-              Lời hướng dẫn cho bé (Sơn Ca sẽ đọc hoặc phát giọng của cô)
+              Lời cô hướng dẫn cho bé (tự động gắn SON CA VOICE giọng nữ dịu dàng)
             </label>
             <input
               type="text"
               value={voiceInstruction}
-              onChange={(e) => setVoiceInstruction(e.target.value)}
+              onChange={(e) => {
+                setVoiceInstruction(e.target.value);
+                setVoiceSavedNotice('');
+              }}
               placeholder="Ví dụ: Bé hãy chạm vào chiếc bánh chưng vuông nhé!"
               className="w-full px-3.5 py-2.5 rounded-2xl border border-[#CBD5E1] font-semibold text-sm"
             />
           </div>
+        </div>
+
+        {/* Cụm nút lời cô hướng dẫn thân thiện (SON CA VOICE 2.0) */}
+        <div className="rounded-2xl bg-[#FFFDF7] border border-[#FDE68A] p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleAddTeacherVoicePrompt}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] text-xs font-bold cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Thêm lời cô hướng dẫn
+            </button>
+            <VoiceSpeakerButton
+              sourceId="creator-voice-preview"
+              onClick={() => handlePreviewTeacherVoice('creator-voice-preview')}
+              label="Nghe thử lời cô"
+              size="sm"
+              variant="soft"
+              showFeedbackBanner={false}
+            />
+            <button
+              type="button"
+              onClick={() => handlePreviewTeacherVoice('creator-voice-preview')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#334155] text-xs font-bold cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Cô đọc lại
+            </button>
+            <button
+              type="button"
+              disabled={savingVoice}
+              onClick={handleSaveTeacherVoiceClip}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#EAF7F5] hover:bg-[#D5F0EC] text-[#206B60] text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {savingVoice ? 'Đang lưu lời cô...' : 'Lưu lời cô'}
+            </button>
+          </div>
+          {voiceSavedNotice && (
+            <p className="text-xs font-bold text-[#15803D]">{voiceSavedNotice}</p>
+          )}
         </div>
 
         <div>
@@ -681,6 +809,26 @@ export const TeacherNoCodeCreator: React.FC<TeacherNoCodeCreatorProps> = ({
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
+                    <VoiceSpeakerButton
+                      sourceId={`custom-saved-${act.id}`}
+                      onClick={() =>
+                        speakText(act.voiceInstruction || act.title, {
+                          enabled: true,
+                          forcePlay: true,
+                          rate: 0.9,
+                          volume: 0.85,
+                          tone: act.payload.kind === 'storybook' ? 'story' : 'instruction',
+                          customAudioDataUrl: act.customAudioDataUrl,
+                          sourceId: `custom-saved-${act.id}`,
+                          userTriggered: true,
+                        })
+                      }
+                      size="icon"
+                      variant="soft"
+                      ariaLabel="Nghe thử lời cô"
+                      showFeedbackBanner={false}
+                      className="!w-9 !h-9 !rounded-xl"
+                    />
                     <button
                       type="button"
                       onClick={() => onPlayActivity(act, true)}

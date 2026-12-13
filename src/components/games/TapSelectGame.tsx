@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { Volume2 } from 'lucide-react';
 import type { InclusiveSettings, TapSelectPayload, VisualOption } from '../../types/app';
 import {
   ENCOURAGEMENT_PHRASES,
@@ -10,6 +9,7 @@ import {
   playTapSound,
   speakText,
 } from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 interface TapSelectGameProps {
   payload: TapSelectPayload;
@@ -170,25 +170,27 @@ export const TapSelectGame: React.FC<TapSelectGameProps> = ({
         </p>
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-          <button
-            type="button"
+          <VoiceSpeakerButton
+            sourceId="tap-select-question"
             onClick={() =>
               speakText(payload.promptText, {
                 enabled: inclusive.soundEnabled,
                 rate: inclusive.speechRate,
                 volume: inclusive.voiceVolume,
                 tone: 'question',
+                sourceId: 'tap-select-question',
+                userTriggered: true,
               })
             }
-            className="toy-btn-soft inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-[#0369A1] font-bold text-sm sm:text-base cursor-pointer"
-          >
-            <Volume2 className="w-4 h-4 text-[#0284C7]" />
-            Nghe câu hỏi
-          </button>
+            label="Nghe câu hỏi"
+            size="md"
+            variant="soft"
+            reduceMotion={inclusive.reduceMotion}
+          />
 
           {payload.promptAudioText && (
-            <button
-              type="button"
+            <VoiceSpeakerButton
+              sourceId="tap-select-audio-cue"
               onClick={() =>
                 speakText(payload.promptAudioText!, {
                   enabled: inclusive.soundEnabled,
@@ -196,15 +198,19 @@ export const TapSelectGame: React.FC<TapSelectGameProps> = ({
                   volume: inclusive.voiceVolume,
                   lang: payload.promptAudioLang ?? 'vi-VN',
                   tone: 'literacy',
+                  sourceId: 'tap-select-audio-cue',
+                  userTriggered: true,
                 })
               }
-              className="toy-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-white font-bold text-sm sm:text-base cursor-pointer"
-            >
-              <Volume2 className="w-4 h-4" />
-              {payload.promptAudioLang === 'en-US'
-                ? `Nghe phát âm: "${payload.promptAudioText}"`
-                : 'Nghe âm thanh gợi ý'}
-            </button>
+              label={
+                payload.promptAudioLang === 'en-US'
+                  ? `Nghe phát âm: "${payload.promptAudioText}"`
+                  : 'Nghe âm thanh gợi ý'
+              }
+              size="md"
+              variant="primary"
+              reduceMotion={inclusive.reduceMotion}
+            />
           )}
         </div>
       </div>

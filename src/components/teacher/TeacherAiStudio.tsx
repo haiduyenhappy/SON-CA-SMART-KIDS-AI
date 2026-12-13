@@ -5,6 +5,7 @@ import {
   Heart,
   Loader2,
   Play,
+  RotateCcw,
   Sparkles,
   Wand2,
 } from 'lucide-react';
@@ -17,6 +18,13 @@ import type {
 } from '../../types/app';
 import { OFFLINE_TEACHER_TEMPLATES, WORLDS, getWorldMeta } from '../../data';
 import { AGE_LABELS, DOMAIN_LABELS } from '../../utils/storage';
+import {
+  ensureVoiceClipCached,
+  prepareVoiceBatch,
+  speakText,
+  type SpeechTone,
+} from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 type AiTaskType = 'game' | 'stem' | 'offline' | 'story' | 'observation_summary';
 
@@ -90,6 +98,8 @@ export const TeacherAiStudio: React.FC<TeacherAiStudioProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [draft, setDraft] = useState<DraftResult | null>(null);
   const [savedNotice, setSavedNotice] = useState('');
+  const [voiceSavedNotice, setVoiceSavedNotice] = useState('');
+  const [savingVoice, setSavingVoice] = useState(false);
   const [lastSavedActivity, setLastSavedActivity] = useState<ActivityItem | null>(null);
 
   useEffect(() => {
@@ -318,8 +328,24 @@ export const TeacherAiStudio: React.FC<TeacherAiStudioProps> = ({
     const built = buildActivityFromDraft(draft);
     onSaveCustomActivity(built);
     setLastSavedActivity(built);
+
+    // Tự động chuẩn bị sẵn lời cô giọng nữ cho học liệu AI mới lưu
+    const batch: Array<{ text: string; tone: SpeechTone }> = [
+      {
+        text: built.voiceInstruction,
+        tone: built.payload.kind === 'storybook' ? 'story' : 'instruction',
+      },
+    ];
+    if (built.payload.kind === 'tap_select') {
+      batch.push({ text: built.payload.promptText, tone: 'question' });
+    } else if (built.payload.kind === 'storybook') {
+      built.payload.pages.forEach((p) => batch.push({ text: p.narration, tone: 'story' }));
+      batch.push({ text: built.payload.reflectionQuestion, tone: 'question' });
+    }
+    prepareVoiceBatch(batch).catch(() => {});
+
     setSavedNotice(
-      `Cô đã xác nhận và lưu "${built.title}" vào Kho học liệu của cô (${getWorldMeta(built.worldId).name})!`
+      `Cô đã xác nhận và lưu "${built.title}" cùng lời cô SON CA VOICE vào Kho học liệu của cô (${getWorldMeta(built.worldId).name})!`
     );
   };
 
@@ -602,12 +628,15 @@ export const TeacherAiStudio: React.FC<TeacherAiStudioProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-[#475569] mb-1">
-                Lời hướng dẫn bằng giọng nói của Sơn Ca
+                Lời cô hướng dẫn bằng giọng nói SON CA VOICE
               </label>
               <input
                 type="text"
                 value={draft.voiceInstruction}
-                onChange={(e) => setDraft({ ...draft, voiceInstruction: e.target.value })}
+                onChange={(e) => {
+                  setDraft({ ...draft, voiceInstruction: e.target.value });
+                  setVoiceSavedNotice('');
+                }}
                 className="w-full px-3.5 py-2.5 rounded-2xl border border-[#CBD5E1] font-semibold text-sm"
               />
             </div>
@@ -623,6 +652,86 @@ export const TeacherAiStudio: React.FC<TeacherAiStudioProps> = ({
                 className="w-full px-3.5 py-2.5 rounded-2xl border border-[#CBD5E1] font-semibold text-sm"
               />
             </div>
+          </div>
+
+          <div className="rounded-2xl bg-[#FFFDF7] border border-[#FDE68A] p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const nextVoice =
+                    draft.kind === 'story'
+                      ? `Mời bé ngồi thật ngoan và lắng nghe câu chuyện "${draft.title}" cùng cô nhé!`
+                      : `Bé hãy quan sát thật kỹ và chạm vào hình phù hợp trong hoạt động "${draft.title}" nhé!`;
+                  setDraft({ ...draft, voiceInstruction: nextVoice });
+                  setVoiceSavedNotice('Đã cập nhật gợi ý lời cô hướng dẫn!');
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] text-xs font-bold cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Thêm lời cô hướng dẫn
+              </button>
+              <VoiceSpeakerButton
+                sourceId="ai-draft-voice-preview"
+                onClick={() =>
+                  speakText(draft.voiceInstruction || draft.title, {
+                    enabled: true,
+                    forcePlay: true,
+                    rate: 0.9,
+                    volume: 0.85,
+                    tone: draft.kind === 'story' ? 'story' : 'instruction',
+                    sourceId: 'ai-draft-voice-preview',
+                    userTriggered: true,
+                  })
+                }
+                label="Nghe thử lời cô"
+                size="sm"
+                variant="soft"
+                showFeedbackBanner={false}
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  speakText(draft.voiceInstruction || draft.title, {
+                    enabled: true,
+                    forcePlay: true,
+                    rate: 0.9,
+                    volume: 0.85,
+                    tone: draft.kind === 'story' ? 'story' : 'instruction',
+                    sourceId: 'ai-draft-voice-preview',
+                    userTriggered: true,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#334155] text-xs font-bold cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Cô đọc lại
+              </button>
+              <button
+                type="button"
+                disabled={savingVoice}
+                onClick={async () => {
+                  setSavingVoice(true);
+                  const res = await ensureVoiceClipCached(draft.voiceInstruction || draft.title, {
+                    lang: 'vi-VN',
+                    tone: draft.kind === 'story' ? 'story' : 'instruction',
+                  });
+                  setSavingVoice(false);
+                  setVoiceSavedNotice(
+                    res === 'cached' || res === 'generated'
+                      ? 'Đã lưu lời cô vào bộ nhớ sẵn sàng cho bé nghe ngay!'
+                      : 'Đã lưu văn bản lời cô cùng bản nháp học liệu.'
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#EAF7F5] hover:bg-[#D5F0EC] text-[#206B60] text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {savingVoice ? 'Đang lưu lời cô...' : 'Lưu lời cô'}
+              </button>
+            </div>
+            {voiceSavedNotice && (
+              <p className="text-xs font-bold text-[#15803D]">{voiceSavedNotice}</p>
+            )}
           </div>
 
           {draft.kind === 'game' ? (

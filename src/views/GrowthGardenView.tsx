@@ -36,7 +36,7 @@ export const GrowthGardenView: React.FC<GrowthGardenViewProps> = ({
         message={`Khu vườn của ${activeChild.name} đang xanh tươi lắm! Mỗi lần bé cố gắng khám phá hay sáng tạo tranh vẽ, khu vườn lại nở thêm một chiếc lá, bông hoa hay chú bướm xinh!`}
         onSpeak={() =>
           onSpeakText(
-            `Khu vườn trưởng thành của ${activeChild.name} hiện có ${activeChild.garden.length} mầm xanh và bông hoa xinh đẹp! Cảm ơn bé đã luôn chăm chỉ khám phá!`
+            `Khu vườn trưởng thành của bé hiện có ${activeChild.garden.length} mầm xanh và bông hoa xinh đẹp! Cảm ơn bé đã luôn chăm chỉ khám phá!`
           )
         }
         reduceMotion={inclusive.reduceMotion}

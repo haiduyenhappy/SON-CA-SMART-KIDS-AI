@@ -6,13 +6,13 @@ import {
   Palette,
   RotateCcw,
   Trash2,
-  Volume2,
 } from 'lucide-react';
 import type { BrandProfile, InclusiveSettings } from '../../types/app';
 import { DEFAULT_BRAND_PROFILE } from '../../config/brand';
 import { SonCaLogo } from '../SonCaLogo';
 import { TeacherCompanion } from '../TeacherCompanion';
 import { speakText } from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 interface TeacherBrandManagerProps {
   brand: BrandProfile;
@@ -307,21 +307,25 @@ export const TeacherBrandManager: React.FC<TeacherBrandManagerProps> = ({
                     >
                       Tải âm thanh
                     </button>
-                    <button
-                      type="button"
+                    <VoiceSpeakerButton
+                      sourceId={`brand-sample-${item.field}`}
                       onClick={() =>
                         speakText(item.sampleText, {
-                          enabled: inclusive.soundEnabled,
+                          enabled: true,
+                          forcePlay: true,
                           rate: inclusive.speechRate,
+                          volume: inclusive.voiceVolume,
                           tone: item.tone,
                           customAudioDataUrl: audioUrl,
+                          sourceId: `brand-sample-${item.field}`,
+                          userTriggered: true,
                         })
                       }
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#FFF5E1] text-[#8F5B0D] text-xs font-bold cursor-pointer"
-                    >
-                      <Volume2 className="w-3.5 h-3.5" />
-                      Nghe thử
-                    </button>
+                      label="Nghe thử lời cô"
+                      size="sm"
+                      variant="warm"
+                      reduceMotion={inclusive.reduceMotion}
+                    />
                     {audioUrl && (
                       <button
                         type="button"

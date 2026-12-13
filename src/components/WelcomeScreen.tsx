@@ -7,6 +7,7 @@ import { SONCA_GREETING_SPEECH, speakText, stopSpeaking } from '../utils/audio';
 import { SonCaLogo } from './SonCaLogo';
 import { SonCaMascot } from './SonCaMascot';
 import { BrandFooter } from './BrandFooter';
+import { VoiceSpeakerButton } from './VoiceSpeakerButton';
 
 interface WelcomeScreenProps {
   brand: BrandProfile;
@@ -59,6 +60,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
       volume: inclusive.voiceVolume,
       tone: 'greeting',
       customAudioDataUrl: brand.teacherGreetingAudioUrl,
+      sourceId: 'welcome-greeting',
+      userTriggered: true,
     });
   };
 
@@ -310,15 +313,15 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               </p>
             </div>
 
-            <button
-              type="button"
+            <VoiceSpeakerButton
+              sourceId="welcome-greeting"
               onClick={handlePlayGreeting}
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-b from-[#FFF5E1] to-[#FDE4AD] border border-[#F5C76B] text-[#206B60] hover:scale-105 active:scale-95 transition-transform flex items-center justify-center shrink-0 shadow-sm cursor-pointer"
-              aria-label="Nghe lời chào của bạn Sơn Ca"
-              title="Nghe lời chào"
-            >
-              <Volume2 className="w-5 h-5 text-[#206B60]" />
-            </button>
+              size="icon"
+              variant="warm"
+              reduceMotion={inclusive.reduceMotion}
+              ariaLabel="Nghe lời chào của bạn Sơn Ca"
+              className="w-10 h-10 sm:w-11 sm:h-11 bg-gradient-to-b from-[#FFF5E1] to-[#FDE4AD] border-[#F5C76B] text-[#206B60] hover:scale-105"
+            />
           </div>
         </motion.section>
 

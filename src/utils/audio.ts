@@ -1,11 +1,28 @@
-// SON CA VOICE – LỜI CÔ DỊU DÀNG
-// Unified female preschool teacher voice engine, gentle auto-ducking background music,
+// SON CA VOICE 2.0 – LỜI CÔ DỊU DÀNG
+// Unified female preschool teacher voice engine, persistent IndexedDB audio cache,
+// per-speaker interactive state tracking, gentle auto-ducking background music,
 // and soft Web Audio API interaction effects crafted for children ages 3–6.
+//
 // Strict guarantees:
-// 1. NEVER uses a male voice (strict female-only fallback filter).
-// 2. NEVER overlaps two voice lines (single-channel session cancellation).
-// 3. NEVER auto-plays audio or background music before user interaction.
-// 4. Auto-ducks background music softly while the teacher voice speaks.
+// 1. PRESERVES the existing gentle female Vietnamese AI voice (Kore / gemini-3.8-flash-lite-tts).
+// 2. NEVER uses a male voice (strict female-only fallback filter).
+// 3. NEVER overlaps two voice lines (single-channel session cancellation).
+// 4. NEVER leaves a speaker button silent without clear visual feedback.
+// 5. Auto-ducks background music softly while the teacher voice speaks.
+
+import {
+  clearVoiceCache,
+  getCachedVoiceBlob,
+  getVoiceCacheStats,
+  hasCachedVoiceBlob,
+  isValidAudioBlob,
+  makeVoiceCacheKey,
+  putCachedVoiceBlob,
+  type VoiceCacheStats,
+} from './voiceCache';
+
+export type { VoiceCacheStats };
+export { clearVoiceCache, getVoiceCacheStats, makeVoiceCacheKey };
 
 export type SpeechTone =
   | 'greeting'
@@ -24,6 +41,25 @@ export interface VoiceStatus {
   voiceLabel: string;
   detail: string;
   notice?: string;
+}
+
+export type VoicePhase = 'idle' | 'preparing' | 'speaking' | 'paused' | 'error';
+
+export interface VoicePlaybackState {
+  activeSourceId: string | null;
+  phase: VoicePhase;
+  message?: string;
+  canRetry?: boolean;
+  lastText?: string;
+  lastLang?: 'vi-VN' | 'en-US';
+  lastTone?: SpeechTone;
+}
+
+export interface VoiceDiagnosticEntry {
+  timestamp: number;
+  sourceId: string;
+  stage: string;
+  detail: string;
 }
 
 let audioCtx: AudioContext | null = null;
@@ -122,7 +158,7 @@ export function playCountSound(step: number, enabled = true) {
     587.33, // 2: D5
     659.25, // 3: E5
     783.99, // 4: G5
-    880.0, // 5: A5
+    880.0,  // 5: A5
     1046.5, // 6: C6
     1174.66, // 7: D6
     1318.51, // 8: E6
@@ -277,7 +313,6 @@ let bgBaseVolume = 0.22;
 let bgStepIdx = 0;
 let bgRestoreTimeout: number | null = null;
 
-// Soothing C-major pentatonic preschool lullaby / music-box pattern
 const BG_MELODY_NOTES: (number | null)[] = [
   523.25, null, 659.25, 587.33,
   523.25, null, 440.0, null,
@@ -305,7 +340,6 @@ function applyBgDuckingGain(speaking: boolean) {
   try {
     const now = audioCtx.currentTime;
     const clampedBase = Math.min(0.55, Math.max(0.05, bgBaseVolume));
-    // Soft absolute gain ceiling so background music is ALWAYS gentle & soothing
     const target = bgMusicEnabled
       ? clampedBase * 0.22 * (speaking ? 0.22 : 1.0)
       : 0.0001;
@@ -403,28 +437,82 @@ export function syncBackgroundMusic(options: { enabled: boolean; volume: number 
 }
 
 /* ============================================================================
-   SINGLE-CHANNEL FEMALE PRESCHOOL TEACHER VOICE CONTROLLER (SON CA VOICE)
-   Guarantees ZERO overlapping voice lines & STRICT female-only voice selection
+   SON CA VOICE 2.0 — SINGLE-CHANNEL FEMALE PRESCHOOL TEACHER VOICE CONTROLLER
+   - Preserves existing female AI teacher voice (Kore / gemini-3.8-flash-lite-tts)
+   - Persistent IndexedDB cache + in-memory ObjectURL cache
+   - Bounded retry on transient network blips (max 2 attempts, never loops on 429/503)
+   - Real-time speaker state tracking (ready / preparing / speaking / paused / retry)
+   - Strict anti-overlap + pause/resume + developer-only diagnostic buffer
    ============================================================================ */
 
 let speechSessionId = 0;
 let activeAbortController: AbortController | null = null;
 let activeAudioEl: HTMLAudioElement | null = null;
+let activeBufferSource: AudioBufferSourceNode | null = null;
+let activeVoiceGain: GainNode | null = null;
 let isCurrentlySpeaking = false;
+let isUsingBrowserSpeech = false;
 let ttsUnavailableUntil = 0;
+let transientNoticeTimer: number | null = null;
+let activePreparingKey: string | null = null;
+
+// Remember last requested voice line so "Nghe cô nói lại" always works reliably
+let lastSpokenLine: {
+  text: string;
+  lang: 'vi-VN' | 'en-US';
+  tone: SpeechTone;
+  customAudioDataUrl?: string;
+} | null = null;
+
+// Synchronously unlock Web Audio on user tap so async /api/tts WAV audio can ALWAYS play
+// even if Safari/Chrome expires HTMLAudioElement gesture activation during network fetch.
+function unlockAudioOnUserGesture() {
+  const ctx = getAudioContext();
+  if (ctx && ctx.state === 'suspended') {
+    ctx.resume().catch(() => {});
+  }
+}
 
 let currentVoiceStatus: VoiceStatus = {
   mode: 'gemini-ai',
   voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
-  detail: 'Giọng nữ cô giáo mầm non tiếng Việt chuẩn (AI giọng đọc trực tuyến)',
+  detail: 'Giọng nữ cô giáo mầm non tiếng Việt chuẩn (Gemini AI TTS trực tuyến)',
+};
+
+let currentPlaybackState: VoicePlaybackState = {
+  activeSourceId: null,
+  phase: 'idle',
 };
 
 const speakingListeners = new Set<(speaking: boolean) => void>();
 const voiceStatusListeners = new Set<(status: VoiceStatus) => void>();
-const clientTtsUrlCache = new Map<string, string>();
-const CLIENT_TTS_CACHE_MAX = 220;
+const playbackStateListeners = new Set<(state: VoicePlaybackState) => void>();
 
-// Preload browser speech voices for strict female fallback
+const clientTtsUrlCache = new Map<string, string>();
+const clientFallbackUrlCache = new Map<string, string>();
+const CLIENT_TTS_CACHE_MAX = 260;
+
+// In-memory developer-only diagnostic log (never shown to children)
+const voiceDiagnostics: VoiceDiagnosticEntry[] = [];
+const MAX_DIAGNOSTICS = 40;
+
+function recordVoiceDiagnostic(sourceId: string, stage: string, detail: string) {
+  voiceDiagnostics.push({
+    timestamp: Date.now(),
+    sourceId,
+    stage,
+    detail,
+  });
+  if (voiceDiagnostics.length > MAX_DIAGNOSTICS) {
+    voiceDiagnostics.shift();
+  }
+}
+
+export function getVoiceDiagnostics(): VoiceDiagnosticEntry[] {
+  return [...voiceDiagnostics];
+}
+
+// Preload browser speech voices for strict female-only fallback
 let cachedVoices: SpeechSynthesisVoice[] = [];
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   const refreshVoices = () => {
@@ -456,6 +544,30 @@ function updateVoiceStatus(next: VoiceStatus) {
   });
 }
 
+function updatePlaybackState(next: VoicePlaybackState, autoClearMs?: number) {
+  if (transientNoticeTimer !== null) {
+    window.clearTimeout(transientNoticeTimer);
+    transientNoticeTimer = null;
+  }
+  currentPlaybackState = next;
+  playbackStateListeners.forEach((fn) => {
+    try {
+      fn(next);
+    } catch {
+      // noop
+    }
+  });
+  if (autoClearMs && autoClearMs > 0) {
+    const snapshot = next;
+    transientNoticeTimer = window.setTimeout(() => {
+      transientNoticeTimer = null;
+      if (currentPlaybackState === snapshot) {
+        updatePlaybackState({ activeSourceId: null, phase: 'idle' });
+      }
+    }, autoClearMs);
+  }
+}
+
 export function subscribeVoiceStatus(listener: (status: VoiceStatus) => void): () => void {
   voiceStatusListeners.add(listener);
   listener(currentVoiceStatus);
@@ -468,11 +580,22 @@ export function getVoiceStatus(): VoiceStatus {
   return currentVoiceStatus;
 }
 
+export function subscribeVoicePlayback(listener: (state: VoicePlaybackState) => void): () => void {
+  playbackStateListeners.add(listener);
+  listener(currentPlaybackState);
+  return () => {
+    playbackStateListeners.delete(listener);
+  };
+}
+
+export function getVoicePlaybackState(): VoicePlaybackState {
+  return currentPlaybackState;
+}
+
 function notifySpeaking(speaking: boolean) {
   if (isCurrentlySpeaking === speaking) return;
   isCurrentlySpeaking = speaking;
 
-  // Auto-duck background music smoothly while the teacher voice speaks
   if (bgRestoreTimeout !== null) {
     window.clearTimeout(bgRestoreTimeout);
     bgRestoreTimeout = null;
@@ -523,6 +646,7 @@ const VI_NUMBER_WORDS: Record<string, string> = {
 
 // Normalize NFC & clean emojis/symbols so Vietnamese speech sounds natural and crystal-clear
 export function sanitizeSpeechText(raw: string, lang: 'vi-VN' | 'en-US' = 'vi-VN'): string {
+  if (typeof raw !== 'string') return '';
   const trimmed = raw.normalize('NFC').trim();
   if (!trimmed) return '';
 
@@ -539,8 +663,84 @@ export function sanitizeSpeechText(raw: string, lang: 'vi-VN' | 'en-US' = 'vi-VN
     .trim();
 }
 
+export function pauseSpeaking(): boolean {
+  if (activeAudioEl && !activeAudioEl.paused) {
+    try {
+      activeAudioEl.pause();
+      notifySpeaking(false);
+      updatePlaybackState({
+        ...currentPlaybackState,
+        phase: 'paused',
+        message: 'Đã tạm dừng lời cô',
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (isUsingBrowserSpeech && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.pause();
+      notifySpeaking(false);
+      updatePlaybackState({
+        ...currentPlaybackState,
+        phase: 'paused',
+        message: 'Đã tạm dừng lời cô',
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export function resumeSpeaking(): boolean {
+  if (activeAudioEl && activeAudioEl.paused) {
+    try {
+      activeAudioEl.play().catch(() => {});
+      notifySpeaking(true);
+      updatePlaybackState({
+        ...currentPlaybackState,
+        phase: 'speaking',
+        message: undefined,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (isUsingBrowserSpeech && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.resume();
+      notifySpeaking(true);
+      updatePlaybackState({
+        ...currentPlaybackState,
+        phase: 'speaking',
+        message: undefined,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export function togglePauseSpeaking(): boolean {
+  if (currentPlaybackState.phase === 'paused') {
+    return resumeSpeaking();
+  }
+  if (currentPlaybackState.phase === 'speaking') {
+    return pauseSpeaking();
+  }
+  return false;
+}
+
 export function stopSpeaking() {
   speechSessionId += 1;
+  activePreparingKey = null;
+  isUsingBrowserSpeech = false;
 
   if (activeAbortController) {
     try {
@@ -553,6 +753,7 @@ export function stopSpeaking() {
 
   if (activeAudioEl) {
     try {
+      activeAudioEl.onplaying = null;
       activeAudioEl.onended = null;
       activeAudioEl.onerror = null;
       activeAudioEl.pause();
@@ -564,6 +765,26 @@ export function stopSpeaking() {
     activeAudioEl = null;
   }
 
+  if (activeBufferSource) {
+    try {
+      activeBufferSource.onended = null;
+      activeBufferSource.stop();
+      activeBufferSource.disconnect();
+    } catch {
+      // noop
+    }
+    activeBufferSource = null;
+  }
+
+  if (activeVoiceGain) {
+    try {
+      activeVoiceGain.disconnect();
+    } catch {
+      // noop
+    }
+    activeVoiceGain = null;
+  }
+
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel();
@@ -573,6 +794,7 @@ export function stopSpeaking() {
   }
 
   notifySpeaking(false);
+  updatePlaybackState({ activeSourceId: null, phase: 'idle' });
 }
 
 // Strict male voice blocklist — NEVER allowed for preschool child guidance
@@ -635,8 +857,8 @@ function selectFemaleBrowserVoice(lang: 'vi-VN' | 'en-US'): SpeechSynthesisVoice
         score += 95;
       if (name.includes('my')) score += 85;
       if (name.includes('female') || name.includes('nữ')) score += 90;
-      // Google Tiếng Việt on Chrome/Android is verified female
       if (name.includes('google') && (name.includes('viet') || name.includes('tiếng việt'))) score += 90;
+      if (score === 0 && (name.includes('viet') || name.includes('tiếng việt'))) score += 50;
       if (score > 0 && (name.includes('natural') || name.includes('neural'))) score += 35;
       if (score > 0 && v.lang.toLowerCase() === 'vi-vn') score += 15;
     } else {
@@ -680,6 +902,7 @@ function speakWithFemaleBrowserFallback(
   cleanedText: string,
   sessionId: number,
   options: {
+    sourceId: string;
     rate: number;
     volume: number;
     lang: 'vi-VN' | 'en-US';
@@ -689,6 +912,7 @@ function speakWithFemaleBrowserFallback(
 ) {
   if (sessionId !== speechSessionId) return;
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    recordVoiceDiagnostic(options.sourceId, 'fallback', 'speechSynthesis unsupported');
     updateVoiceStatus({
       mode: 'visual-only',
       voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
@@ -697,13 +921,26 @@ function speakWithFemaleBrowserFallback(
         'Thiết bị hiện chưa kết nối giọng nữ trực tuyến và chưa cài giọng nữ tiếng Việt trên máy. Bé vẫn có thể học vui vẻ qua hình ảnh và chữ hướng dẫn.',
     });
     notifySpeaking(false);
+    updatePlaybackState(
+      {
+        activeSourceId: options.sourceId,
+        phase: 'error',
+        message: 'Bé thử nghe lại nhé!',
+        canRetry: true,
+        lastText: cleanedText,
+        lastLang: options.lang,
+        lastTone: options.tone,
+      },
+      6000
+    );
     options.onEnd?.();
     return;
   }
 
   const femaleVoice = selectFemaleBrowserVoice(options.lang);
   if (!femaleVoice) {
-    // STRICT RULE: Never fall back to a male voice! Gently continue with visual guidance.
+    // STRICT RULE: Never fall back to a male voice! Gently prompt visual retry.
+    recordVoiceDiagnostic(options.sourceId, 'fallback', 'no verified female browser voice');
     updateVoiceStatus({
       mode: 'visual-only',
       voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
@@ -712,6 +949,18 @@ function speakWithFemaleBrowserFallback(
         'Ứng dụng luôn ưu tiên giọng nữ cô giáo dịu dàng và không chuyển sang giọng nam. Cô/ba mẹ hãy kiểm tra kết nối mạng để nghe SON CA VOICE trực tuyến nhé.',
     });
     notifySpeaking(false);
+    updatePlaybackState(
+      {
+        activeSourceId: options.sourceId,
+        phase: 'error',
+        message: 'Bé thử nghe lại nhé!',
+        canRetry: true,
+        lastText: cleanedText,
+        lastLang: options.lang,
+        lastTone: options.tone,
+      },
+      6000
+    );
     options.onEnd?.();
     return;
   }
@@ -726,6 +975,7 @@ function speakWithFemaleBrowserFallback(
     utterance.pitch = 1.04;
     utterance.volume = Math.min(1, Math.max(0.2, options.volume));
 
+    isUsingBrowserSpeech = true;
     updateVoiceStatus({
       mode: 'browser-female',
       voiceLabel: 'SON CA VOICE – Giọng nữ thiết bị',
@@ -733,246 +983,861 @@ function speakWithFemaleBrowserFallback(
     });
 
     utterance.onstart = () => {
-      if (sessionId === speechSessionId) notifySpeaking(true);
+      if (sessionId === speechSessionId) {
+        notifySpeaking(true);
+        updatePlaybackState({
+          activeSourceId: options.sourceId,
+          phase: 'speaking',
+          lastText: cleanedText,
+          lastLang: options.lang,
+          lastTone: options.tone,
+        });
+      }
     };
     utterance.onend = () => {
       if (sessionId === speechSessionId) {
+        isUsingBrowserSpeech = false;
         notifySpeaking(false);
+        updatePlaybackState({ activeSourceId: null, phase: 'idle' });
         options.onEnd?.();
       }
     };
     utterance.onerror = () => {
       if (sessionId === speechSessionId) {
+        isUsingBrowserSpeech = false;
         notifySpeaking(false);
+        updatePlaybackState(
+          {
+            activeSourceId: options.sourceId,
+            phase: 'error',
+            message: 'Bé thử nghe lại nhé!',
+            canRetry: true,
+            lastText: cleanedText,
+            lastLang: options.lang,
+            lastTone: options.tone,
+          },
+          5500
+        );
         options.onEnd?.();
       }
     };
 
-    notifySpeaking(true);
     window.speechSynthesis.speak(utterance);
   } catch {
+    isUsingBrowserSpeech = false;
     notifySpeaking(false);
+    updatePlaybackState(
+      {
+        activeSourceId: options.sourceId,
+        phase: 'error',
+        message: 'Bé thử nghe lại nhé!',
+        canRetry: true,
+        lastText: cleanedText,
+        lastLang: options.lang,
+        lastTone: options.tone,
+      },
+      5500
+    );
     options.onEnd?.();
+  }
+}
+
+// Fallback playback via unlocked Web Audio API AudioContext when HTMLAudioElement.play()
+// is blocked by async user-gesture expiration (common on Safari/iOS after a 2-4s fetch).
+async function playViaUnlockedAudioContext(
+  url: string,
+  sessionId: number,
+  options: {
+    sourceId: string;
+    playbackRate: number;
+    volume: number;
+    text: string;
+    lang: 'vi-VN' | 'en-US';
+    tone: SpeechTone;
+    onEnd?: () => void;
+  }
+): Promise<boolean> {
+  const ctx = getAudioContext();
+  if (!ctx) return false;
+  try {
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+    if (ctx.state !== 'running' || sessionId !== speechSessionId) return false;
+
+    const resp = await fetch(url);
+    const arrayBuf = await resp.arrayBuffer();
+    if (sessionId !== speechSessionId) return false;
+
+    const audioBuffer = await ctx.decodeAudioData(arrayBuf.slice(0));
+    if (sessionId !== speechSessionId) return false;
+
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = audioBuffer;
+    source.playbackRate.value = Math.min(1.1, Math.max(0.85, options.playbackRate));
+    gain.gain.value = Math.min(1, Math.max(0.2, options.volume));
+
+    source.connect(gain);
+    gain.connect(ctx.destination);
+
+    activeBufferSource = source;
+    activeVoiceGain = gain;
+
+    source.onended = () => {
+      if (sessionId === speechSessionId) {
+        activeBufferSource = null;
+        activeVoiceGain = null;
+        notifySpeaking(false);
+        updatePlaybackState({ activeSourceId: null, phase: 'idle' });
+        options.onEnd?.();
+      }
+    };
+
+    source.start(0);
+    notifySpeaking(true);
+    updatePlaybackState({
+      activeSourceId: options.sourceId,
+      phase: 'speaking',
+      lastText: options.text,
+      lastLang: options.lang,
+      lastTone: options.tone,
+    });
+    return true;
+  } catch (err) {
+    recordVoiceDiagnostic(
+      options.sourceId,
+      'webaudio-fallback-error',
+      err instanceof Error ? err.message : 'decode failed'
+    );
+    return false;
   }
 }
 
 function playManagedAudioUrl(
   url: string,
   sessionId: number,
-  playbackRate: number,
-  volume: number,
-  onEnd?: () => void,
-  onErrorFallback?: () => void
+  options: {
+    sourceId: string;
+    playbackRate: number;
+    volume: number;
+    text: string;
+    lang: 'vi-VN' | 'en-US';
+    tone: SpeechTone;
+    onEnd?: () => void;
+    onAutoplayBlocked?: () => void;
+    onErrorFallback?: () => void;
+  }
 ) {
   if (sessionId !== speechSessionId) return;
   try {
     const audio = new Audio(url);
+    audio.preload = 'auto';
     activeAudioEl = audio;
-    audio.volume = Math.min(1, Math.max(0.2, volume));
-    const clampedRate = Math.min(1.12, Math.max(0.82, playbackRate));
+    audio.volume = Math.min(1, Math.max(0.2, options.volume));
+    const clampedRate = Math.min(1.12, Math.max(0.82, options.playbackRate));
     audio.playbackRate = clampedRate;
     if ('preservesPitch' in audio) {
       (audio as HTMLAudioElement & { preservesPitch: boolean }).preservesPitch = true;
     }
 
+    let markedPlaying = false;
+    const markActuallyPlaying = () => {
+      if (markedPlaying || sessionId !== speechSessionId) return;
+      markedPlaying = true;
+      notifySpeaking(true);
+      updatePlaybackState({
+        activeSourceId: options.sourceId,
+        phase: 'speaking',
+        lastText: options.text,
+        lastLang: options.lang,
+        lastTone: options.tone,
+      });
+    };
+
+    // ONLY show "speaking" state once the audio has ACTUALLY started playing
+    audio.onplaying = markActuallyPlaying;
+
     audio.onended = () => {
       if (sessionId === speechSessionId) {
         activeAudioEl = null;
         notifySpeaking(false);
-        onEnd?.();
+        updatePlaybackState({ activeSourceId: null, phase: 'idle' });
+        options.onEnd?.();
       }
     };
 
     audio.onerror = () => {
       if (sessionId === speechSessionId) {
         activeAudioEl = null;
-        if (onErrorFallback) {
-          onErrorFallback();
+        recordVoiceDiagnostic(options.sourceId, 'audio-element', 'decode or playback error');
+        if (options.onErrorFallback) {
+          options.onErrorFallback();
         } else {
           notifySpeaking(false);
-          onEnd?.();
+          updatePlaybackState(
+            {
+              activeSourceId: options.sourceId,
+              phase: 'error',
+              message: 'Bé thử nghe lại nhé!',
+              canRetry: true,
+            },
+            5500
+          );
+          options.onEnd?.();
         }
       }
     };
 
-    notifySpeaking(true);
-    audio.play().catch(() => {
-      if (sessionId !== speechSessionId) return;
-      activeAudioEl = null;
-      if (onErrorFallback) {
-        onErrorFallback();
-      } else {
-        notifySpeaking(false);
-      }
-    });
-  } catch {
-    if (sessionId === speechSessionId && onErrorFallback) {
-      onErrorFallback();
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise
+        .then(() => {
+          markActuallyPlaying();
+        })
+        .catch(async (err: unknown) => {
+          if (sessionId !== speechSessionId) return;
+          activeAudioEl = null;
+          notifySpeaking(false);
+          const errName = err instanceof Error ? err.name : '';
+          recordVoiceDiagnostic(options.sourceId, 'play-rejected', errName || 'unknown');
+
+          // Autoplay policy blocked HTMLAudioElement after async fetch -> try unlocked AudioContext!
+          if (errName === 'NotAllowedError') {
+            const recovered = await playViaUnlockedAudioContext(url, sessionId, options);
+            if (recovered || sessionId !== speechSessionId) return;
+
+            if (options.onAutoplayBlocked) {
+              options.onAutoplayBlocked();
+            } else {
+              updatePlaybackState(
+                {
+                  activeSourceId: options.sourceId,
+                  phase: 'error',
+                  message: 'Bé thử nghe lại nhé!',
+                  canRetry: true,
+                  lastText: options.text,
+                  lastLang: options.lang,
+                  lastTone: options.tone,
+                },
+                7000
+              );
+            }
+            return;
+          }
+
+          if (options.onErrorFallback) {
+            options.onErrorFallback();
+          } else {
+            updatePlaybackState(
+              {
+                activeSourceId: options.sourceId,
+                phase: 'error',
+                message: 'Bé thử nghe lại nhé!',
+                canRetry: true,
+              },
+              5500
+            );
+          }
+        });
+    } else {
+      markActuallyPlaying();
+    }
+  } catch (err) {
+    recordVoiceDiagnostic(
+      options.sourceId,
+      'audio-init-exception',
+      err instanceof Error ? err.message : 'unknown'
+    );
+    if (sessionId === speechSessionId && options.onErrorFallback) {
+      options.onErrorFallback();
     }
   }
 }
 
 function cacheClientAudioUrl(key: string, url: string) {
+  const existing = clientTtsUrlCache.get(key);
+  if (existing && existing !== url) {
+    try {
+      URL.revokeObjectURL(existing);
+    } catch {
+      // noop
+    }
+  }
   if (clientTtsUrlCache.size >= CLIENT_TTS_CACHE_MAX) {
     const oldestKey = clientTtsUrlCache.keys().next().value;
     if (oldestKey) {
       const oldUrl = clientTtsUrlCache.get(oldestKey);
       clientTtsUrlCache.delete(oldestKey);
-      if (oldUrl) URL.revokeObjectURL(oldUrl);
+      if (oldUrl) {
+        try {
+          URL.revokeObjectURL(oldUrl);
+        } catch {
+          // noop
+        }
+      }
     }
   }
   clientTtsUrlCache.set(key, url);
 }
 
-export function speakText(
-  text: string,
-  options?: {
-    enabled?: boolean;
-    rate?: number;
-    volume?: number;
-    lang?: 'vi-VN' | 'en-US';
-    tone?: SpeechTone;
-    customAudioDataUrl?: string;
-    onEnd?: () => void;
+function cacheFallbackAudioUrl(key: string, url: string) {
+  const existing = clientFallbackUrlCache.get(key);
+  if (existing && existing !== url) {
+    try {
+      URL.revokeObjectURL(existing);
+    } catch {
+      // noop
+    }
   }
-) {
-  const enabled = options?.enabled ?? true;
+  if (clientFallbackUrlCache.size >= CLIENT_TTS_CACHE_MAX) {
+    const oldestKey = clientFallbackUrlCache.keys().next().value;
+    if (oldestKey) {
+      const oldUrl = clientFallbackUrlCache.get(oldestKey);
+      clientFallbackUrlCache.delete(oldestKey);
+      if (oldUrl) {
+        try {
+          URL.revokeObjectURL(oldUrl);
+        } catch {
+          // noop
+        }
+      }
+    }
+  }
+  clientFallbackUrlCache.set(key, url);
+}
+
+interface TtsFetchResult {
+  blob: Blob;
+  tier: 'gemini-kore' | 'google-female-fallback';
+}
+
+// Fetch validated WAV/MP3 female audio from /api/tts with bounded retry (max 2 attempts for transient errors ONLY)
+async function fetchTtsAudioWithRetry(
+  cleanedText: string,
+  lang: 'vi-VN' | 'en-US',
+  tone: SpeechTone,
+  externalSignal?: AbortSignal,
+  sourceId = 'global'
+): Promise<TtsFetchResult> {
+  const maxAttempts = 2;
+  let lastError: Error = new Error('TTS request failed');
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    if (externalSignal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+
+    const attemptController = new AbortController();
+    const onExternalAbort = () => attemptController.abort();
+    externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
+    const timeoutId = window.setTimeout(() => attemptController.abort(), 16_000);
+
+    try {
+      const res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: cleanedText,
+          lang,
+          tone,
+        }),
+        signal: attemptController.signal,
+      });
+      window.clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+
+      if (!res.ok) {
+        recordVoiceDiagnostic(sourceId, 'http-error', `HTTP ${res.status} (attempt ${attempt})`);
+        // Never retry on permanent/quota errors; short cooldown only so manual retry always works
+        if (res.status === 503) {
+          ttsUnavailableUntil = Date.now() + 15_000;
+          throw new Error(`TTS HTTP ${res.status}`);
+        }
+        if (res.status === 429) {
+          ttsUnavailableUntil = Date.now() + 6_000;
+          throw new Error(`TTS HTTP ${res.status}`);
+        }
+        if (res.status === 400 || res.status === 401 || res.status === 403) {
+          throw new Error(`TTS HTTP ${res.status}`);
+        }
+        lastError = new Error(`TTS HTTP ${res.status}`);
+      } else {
+        const blob = await res.blob();
+        const valid = await isValidAudioBlob(blob);
+        if (!valid) {
+          recordVoiceDiagnostic(sourceId, 'invalid-audio', `size=${blob?.size ?? 0}`);
+          lastError = new Error('Invalid audio payload');
+        } else {
+          const tierHeader = res.headers.get('X-SonCa-Voice-Tier');
+          const tier: TtsFetchResult['tier'] =
+            tierHeader === 'google-female-fallback' ? 'google-female-fallback' : 'gemini-kore';
+          return { blob, tier };
+        }
+      }
+    } catch (err) {
+      window.clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+      if (externalSignal?.aborted) {
+        throw err;
+      }
+      lastError = err instanceof Error ? err : new Error('Network error');
+      recordVoiceDiagnostic(sourceId, 'fetch-exception', `${lastError.message} (attempt ${attempt})`);
+      // Do not retry non-transient HTTP errors
+      if (/TTS HTTP (400|401|403|429|503)/.test(lastError.message)) {
+        throw lastError;
+      }
+    }
+
+    if (attempt < maxAttempts) {
+      await new Promise((r) => window.setTimeout(r, 550));
+    }
+  }
+
+  throw lastError;
+}
+
+export interface SpeakTextOptions {
+  enabled?: boolean;
+  rate?: number;
+  volume?: number;
+  lang?: 'vi-VN' | 'en-US';
+  tone?: SpeechTone;
+  customAudioDataUrl?: string;
+  sourceId?: string;
+  userTriggered?: boolean;
+  forcePlay?: boolean;
+  onEnd?: () => void;
+}
+
+export function replayLastSpoken(options?: Partial<SpeakTextOptions>) {
+  const line = lastSpokenLine ?? {
+    text: SONCA_GREETING_SPEECH,
+    lang: 'vi-VN' as const,
+    tone: 'greeting' as SpeechTone,
+  };
+  speakText(line.text, {
+    ...options,
+    lang: options?.lang ?? line.lang,
+    tone: options?.tone ?? line.tone,
+    customAudioDataUrl: options?.customAudioDataUrl ?? line.customAudioDataUrl,
+    userTriggered: true,
+  });
+}
+
+export function speakText(text: string, options?: SpeakTextOptions) {
+  const sourceId = options?.sourceId ?? 'sonca-voice';
+  const userTriggered = options?.userTriggered ?? true;
+  const enabled = options?.forcePlay ? true : (options?.enabled ?? true);
+
   if (!enabled) {
     stopSpeaking();
+    // NEVER leave an explicitly tapped speaker icon completely unresponsive!
+    if (userTriggered) {
+      updatePlaybackState(
+        {
+          activeSourceId: sourceId,
+          phase: 'error',
+          message: 'Lời cô đang tạm tắt — chạm nút Âm thanh để bật lại nhé!',
+          canRetry: false,
+        },
+        3600
+      );
+    }
     return;
   }
 
   const targetLang: 'vi-VN' | 'en-US' = options?.lang ?? 'vi-VN';
   const targetTone: SpeechTone = options?.tone ?? 'instruction';
   const rate = options?.rate ?? 0.9;
-  const volume = options?.volume ?? 0.8;
+  const volume = options?.volume ?? 0.9;
   const cleaned = sanitizeSpeechText(text, targetLang);
+
+  if (!cleaned && !options?.customAudioDataUrl) {
+    recordVoiceDiagnostic(sourceId, 'empty-text', 'No speakable content provided');
+    if (userTriggered) {
+      updatePlaybackState(
+        {
+          activeSourceId: sourceId,
+          phase: 'error',
+          message: 'Bé thử nghe lại nhé!',
+          canRetry: true,
+        },
+        3500
+      );
+    }
+    return;
+  }
+
+  // Remember line for "Nghe cô nói lại"
+  lastSpokenLine = {
+    text: cleaned || text,
+    lang: targetLang,
+    tone: targetTone,
+    customAudioDataUrl: options?.customAudioDataUrl,
+  };
+
+  // Synchronously unlock AudioContext on explicit user gesture so async WAV never fails to play
+  if (userTriggered) {
+    unlockAudioOnUserGesture();
+    // Clear short cooldown on explicit tap so the user can always retry right away
+    ttsUnavailableUntil = 0;
+  }
+
+  const cacheKey = makeVoiceCacheKey(cleaned, targetLang, targetTone);
+
+  // Deduplicate rapid repeated clicks on the SAME speaker button while it is already preparing!
+  if (
+    activePreparingKey === `${sourceId}::${cacheKey}` &&
+    currentPlaybackState.phase === 'preparing'
+  ) {
+    return;
+  }
 
   // Stop any currently playing or pending line so two voices NEVER overlap
   stopSpeaking();
-  if (!cleaned && !options?.customAudioDataUrl) return;
-
   const mySession = speechSessionId;
 
-  // 1. Teacher's real uploaded/recorded voice takes top priority when explicitly provided
+  // Step 1: Teacher's real uploaded/recorded voice takes top priority when provided
   if (options?.customAudioDataUrl) {
-    playManagedAudioUrl(
-      options.customAudioDataUrl,
-      mySession,
-      1.0,
+    playManagedAudioUrl(options.customAudioDataUrl, mySession, {
+      sourceId,
+      playbackRate: 1.0,
       volume,
-      options.onEnd,
-      () =>
+      text: cleaned,
+      lang: targetLang,
+      tone: targetTone,
+      onEnd: options.onEnd,
+      onErrorFallback: () =>
         speakWithFemaleBrowserFallback(cleaned, mySession, {
+          sourceId,
           rate,
           volume,
           lang: targetLang,
           tone: targetTone,
           onEnd: options.onEnd,
-        })
-    );
+        }),
+    });
     return;
   }
 
-  // Natural playback speed mapping for Gemini studio female voice (0.82 = chậm hơn, 0.90 = dịu dàng vừa phải, 0.98 = nhanh nhẹ)
+  // Natural playback speed mapping for preserved female studio voice
   const baseStudioRate = rate <= 0.84 ? 0.9 : rate >= 0.96 ? 1.04 : 0.96;
   const studioPlaybackRate =
     targetTone === 'literacy' ? Math.min(baseStudioRate, 0.9) : baseStudioRate;
-  const cacheKey = `v2|${targetLang}|${targetTone}|${cleaned}`;
 
-  // 2. Instant playback from client-side studio audio cache
-  const cachedUrl = clientTtsUrlCache.get(cacheKey);
-  if (cachedUrl) {
-    updateVoiceStatus({
-      mode: 'gemini-ai',
-      voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
-      detail: 'Giọng nữ cô giáo mầm non tiếng Việt chuẩn (AI giọng đọc trực tuyến)',
-    });
-    playManagedAudioUrl(cachedUrl, mySession, studioPlaybackRate, volume, options?.onEnd, () =>
-      speakWithFemaleBrowserFallback(cleaned, mySession, {
-        rate,
-        volume,
-        lang: targetLang,
-        tone: targetTone,
-        onEnd: options?.onEnd,
-      })
-    );
-    return;
-  }
-
-  // 3. Temporary cooldown if server TTS is offline/unconfigured -> strict female browser fallback
-  if (Date.now() < ttsUnavailableUntil) {
+  const fallbackFn = () =>
     speakWithFemaleBrowserFallback(cleaned, mySession, {
+      sourceId,
       rate,
       volume,
       lang: targetLang,
       tone: targetTone,
       onEnd: options?.onEnd,
     });
-    return;
-  }
 
-  // 4. Request SON CA VOICE female preschool teacher audio from server-side /api/tts
-  const controller = new AbortController();
-  activeAbortController = controller;
-  const timeoutId = window.setTimeout(() => controller.abort(), 7500);
-
-  fetch('/api/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+  // Step 2: Instant playback from in-memory Gemini Kore ObjectURL cache (or session fallback cache)
+  const memCachedUrl = clientTtsUrlCache.get(cacheKey);
+  if (memCachedUrl) {
+    updateVoiceStatus({
+      mode: 'gemini-ai',
+      voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
+      detail: 'Giọng nữ cô giáo mầm non tiếng Việt chuẩn (đã lưu sẵn, phát tức thì)',
+    });
+    playManagedAudioUrl(memCachedUrl, mySession, {
+      sourceId,
+      playbackRate: studioPlaybackRate,
+      volume,
       text: cleaned,
       lang: targetLang,
       tone: targetTone,
-    }),
-    signal: controller.signal,
-  })
-    .then(async (res) => {
-      window.clearTimeout(timeoutId);
+      onEnd: options?.onEnd,
+      onErrorFallback: fallbackFn,
+    });
+    return;
+  }
+
+  const fbCachedUrl = clientFallbackUrlCache.get(cacheKey);
+  if (fbCachedUrl) {
+    updateVoiceStatus({
+      mode: 'gemini-ai',
+      voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
+      detail: 'Giọng nữ tiếng Việt dự phòng trực tuyến (phát tức thì trong phiên)',
+    });
+    playManagedAudioUrl(fbCachedUrl, mySession, {
+      sourceId,
+      playbackRate: Math.min(1.04, Math.max(0.88, studioPlaybackRate)),
+      volume,
+      text: cleaned,
+      lang: targetLang,
+      tone: targetTone,
+      onEnd: options?.onEnd,
+      onErrorFallback: fallbackFn,
+    });
+    return;
+  }
+
+  // Step 3 & 4: Check IndexedDB persistent cache first; if miss, fetch /api/tts with bounded retry
+  activePreparingKey = `${sourceId}::${cacheKey}`;
+  updatePlaybackState({
+    activeSourceId: sourceId,
+    phase: 'preparing',
+    message: 'Cô chuẩn bị lời đọc nhé!',
+    lastText: cleaned,
+    lastLang: targetLang,
+    lastTone: targetTone,
+  });
+
+  const controller = new AbortController();
+  activeAbortController = controller;
+
+  (async () => {
+    try {
+      // 3a. Persistent IndexedDB cache check (instant & works offline for previously heard Gemini Kore clips!)
+      const idbBlob = await getCachedVoiceBlob(cacheKey);
       if (mySession !== speechSessionId) return;
 
-      if (!res.ok) {
-        if (res.status === 503) {
-          ttsUnavailableUntil = Date.now() + 90_000;
-        }
-        throw new Error(`TTS HTTP ${res.status}`);
-      }
-
-      const blob = await res.blob();
-      if (mySession !== speechSessionId) return;
-      if (!blob || blob.size < 100) {
-        throw new Error('Empty audio blob');
-      }
-
-      updateVoiceStatus({
-        mode: 'gemini-ai',
-        voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
-        detail: 'Giọng nữ cô giáo mầm non tiếng Việt chuẩn (AI giọng đọc trực tuyến)',
-      });
-
-      const objectUrl = URL.createObjectURL(blob);
-      cacheClientAudioUrl(cacheKey, objectUrl);
-      playManagedAudioUrl(objectUrl, mySession, studioPlaybackRate, volume, options?.onEnd, () =>
-        speakWithFemaleBrowserFallback(cleaned, mySession, {
-          rate,
+      if (idbBlob) {
+        activePreparingKey = null;
+        const objectUrl = URL.createObjectURL(idbBlob);
+        cacheClientAudioUrl(cacheKey, objectUrl);
+        updateVoiceStatus({
+          mode: 'gemini-ai',
+          voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
+          detail: 'Giọng nữ cô giáo mầm non tiếng Việt chuẩn (bộ nhớ đệm trên máy)',
+        });
+        playManagedAudioUrl(objectUrl, mySession, {
+          sourceId,
+          playbackRate: studioPlaybackRate,
           volume,
+          text: cleaned,
           lang: targetLang,
           tone: targetTone,
           onEnd: options?.onEnd,
-        })
+          onErrorFallback: fallbackFn,
+        });
+        return;
+      }
+
+      // 3b. If TTS server is in short cooldown after network/503 -> strict female browser fallback
+      if (Date.now() < ttsUnavailableUntil) {
+        activePreparingKey = null;
+        fallbackFn();
+        return;
+      }
+
+      // 4. Request female voice from /api/tts (Gemini Kore primary + seamless server female MP3 backup)
+      const { blob: audioBlob, tier } = await fetchTtsAudioWithRetry(
+        cleaned,
+        targetLang,
+        targetTone,
+        controller.signal,
+        sourceId
       );
-    })
-    .catch(() => {
-      window.clearTimeout(timeoutId);
       if (mySession !== speechSessionId) return;
-      speakWithFemaleBrowserFallback(cleaned, mySession, {
-        rate,
+
+      activePreparingKey = null;
+      const objectUrl = URL.createObjectURL(audioBlob);
+
+      if (tier === 'gemini-kore') {
+        // Persist studio Gemini Kore WAV permanently to IndexedDB
+        putCachedVoiceBlob(cacheKey, audioBlob, { lang: targetLang, tone: targetTone }).catch(() => {});
+        cacheClientAudioUrl(cacheKey, objectUrl);
+        updateVoiceStatus({
+          mode: 'gemini-ai',
+          voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
+          detail: 'Giọng nữ cô giáo mầm non tiếng Việt chuẩn (Gemini AI TTS trực tuyến)',
+        });
+      } else {
+        // Keep seamless female backup in session memory only so Gemini Kore upgrades it once quota refreshes
+        cacheFallbackAudioUrl(cacheKey, objectUrl);
+        updateVoiceStatus({
+          mode: 'gemini-ai',
+          voiceLabel: 'SON CA VOICE – LỜI CÔ DỊU DÀNG',
+          detail: 'Giọng nữ tiếng Việt dự phòng trực tuyến (tự chuyển về giọng cô AI khi hạn mức mở lại)',
+        });
+      }
+
+      playManagedAudioUrl(objectUrl, mySession, {
+        sourceId,
+        playbackRate:
+          tier === 'gemini-kore'
+            ? studioPlaybackRate
+            : Math.min(1.04, Math.max(0.88, studioPlaybackRate)),
         volume,
+        text: cleaned,
         lang: targetLang,
         tone: targetTone,
         onEnd: options?.onEnd,
+        onErrorFallback: fallbackFn,
       });
+    } catch (err) {
+      if (mySession !== speechSessionId) return;
+      activePreparingKey = null;
+      const errName = err instanceof Error ? err.name : '';
+      if (errName === 'AbortError') return;
+      fallbackFn();
+    }
+  })();
+}
+
+// ============================================================================
+// SMART AUDIO BANK & PRE-WARMING FOR PRESCHOOL ACTIVITIES
+// ============================================================================
+
+export async function isVoiceClipCached(
+  text: string,
+  options?: { lang?: 'vi-VN' | 'en-US'; tone?: SpeechTone }
+): Promise<boolean> {
+  const lang = options?.lang ?? 'vi-VN';
+  const tone = options?.tone ?? 'instruction';
+  const cleaned = sanitizeSpeechText(text, lang);
+  if (!cleaned) return false;
+  const key = makeVoiceCacheKey(cleaned, lang, tone);
+  if (clientTtsUrlCache.has(key)) return true;
+  return hasCachedVoiceBlob(key);
+}
+
+// Silently generate & store a clip in IndexedDB WITHOUT playing it
+export async function ensureVoiceClipCached(
+  text: string,
+  options?: { lang?: 'vi-VN' | 'en-US'; tone?: SpeechTone; signal?: AbortSignal }
+): Promise<'cached' | 'generated' | 'skipped' | 'failed'> {
+  const lang = options?.lang ?? 'vi-VN';
+  const tone = options?.tone ?? 'instruction';
+  const cleaned = sanitizeSpeechText(text, lang);
+  if (!cleaned) return 'skipped';
+
+  const key = makeVoiceCacheKey(cleaned, lang, tone);
+  if (clientTtsUrlCache.has(key) || (await hasCachedVoiceBlob(key))) {
+    return 'cached';
+  }
+  if (Date.now() < ttsUnavailableUntil) return 'failed';
+
+  try {
+    const { blob, tier } = await fetchTtsAudioWithRetry(cleaned, lang, tone, options?.signal, 'prewarm');
+    if (tier === 'gemini-kore') {
+      await putCachedVoiceBlob(key, blob, { lang, tone });
+    } else {
+      cacheFallbackAudioUrl(key, URL.createObjectURL(blob));
+    }
+    return 'generated';
+  } catch {
+    return 'failed';
+  }
+}
+
+export interface VoiceBatchItem {
+  text: string;
+  lang?: 'vi-VN' | 'en-US';
+  tone?: SpeechTone;
+}
+
+export interface VoiceBatchProgress {
+  completed: number;
+  total: number;
+  cached: number;
+  generated: number;
+  failed: number;
+}
+
+export async function prepareVoiceBatch(
+  items: VoiceBatchItem[],
+  options?: {
+    signal?: AbortSignal;
+    onProgress?: (progress: VoiceBatchProgress) => void;
+  }
+): Promise<VoiceBatchProgress> {
+  // Deduplicate by exact cache key
+  const seen = new Set<string>();
+  const uniqueItems: Array<{ text: string; lang: 'vi-VN' | 'en-US'; tone: SpeechTone }> = [];
+  for (const item of items) {
+    const lang = item.lang ?? 'vi-VN';
+    const tone = item.tone ?? 'instruction';
+    const cleaned = sanitizeSpeechText(item.text, lang);
+    if (!cleaned) continue;
+    const key = makeVoiceCacheKey(cleaned, lang, tone);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    uniqueItems.push({ text: cleaned, lang, tone });
+  }
+
+  const progress: VoiceBatchProgress = {
+    completed: 0,
+    total: uniqueItems.length,
+    cached: 0,
+    generated: 0,
+    failed: 0,
+  };
+  options?.onProgress?.({ ...progress });
+
+  for (const item of uniqueItems) {
+    if (options?.signal?.aborted) break;
+    const result = await ensureVoiceClipCached(item.text, {
+      lang: item.lang,
+      tone: item.tone,
+      signal: options?.signal,
     });
+    if (result === 'cached') progress.cached += 1;
+    else if (result === 'generated') progress.generated += 1;
+    else if (result === 'failed') progress.failed += 1;
+
+    progress.completed += 1;
+    options?.onProgress?.({ ...progress });
+
+    // Gentle pacing after actual network generation to respect rate limits
+    if (result === 'generated' && !options?.signal?.aborted) {
+      await new Promise((r) => window.setTimeout(r, 220));
+    }
+  }
+
+  return progress;
+}
+
+// Helper to resolve guaranteed non-empty spoken content for any built-in or custom activity
+export function resolveActivityVoiceScript(activity: {
+  title?: string;
+  voiceInstruction?: string;
+  instruction?: string;
+  voicePrompt?: string;
+  worldId?: number;
+  interactionType?: string;
+  kind?: string;
+  payload?: unknown;
+}): {
+  text: string;
+  tone: SpeechTone;
+  lang: 'vi-VN' | 'en-US';
+  hasOwnPrompt: boolean;
+} {
+  const voiceInstruction =
+    typeof activity.voiceInstruction === 'string' ? activity.voiceInstruction.trim() : '';
+  const voicePrompt = typeof activity.voicePrompt === 'string' ? activity.voicePrompt.trim() : '';
+  const instruction = typeof activity.instruction === 'string' ? activity.instruction.trim() : '';
+  const title = typeof activity.title === 'string' ? activity.title.trim() : '';
+
+  const text =
+    voiceInstruction ||
+    voicePrompt ||
+    instruction ||
+    title ||
+    'Bé hãy cùng cô khám phá hoạt động vui này nhé!';
+  const kind = activity.interactionType || activity.kind;
+  const tone: SpeechTone =
+    kind === 'storybook'
+      ? 'story'
+      : kind === 'stem_lab'
+      ? 'stem'
+      : activity.worldId === 1 || activity.worldId === 2
+      ? 'literacy'
+      : 'instruction';
+
+  return {
+    text,
+    tone,
+    lang: 'vi-VN',
+    hasOwnPrompt: Boolean(voiceInstruction || voicePrompt || instruction),
+  };
 }
 
 // ============================================================================
@@ -980,21 +1845,21 @@ export function speakText(
 // ============================================================================
 
 export const SONCA_GREETING_SPEECH =
-  'Chào mừng bé đến với thế giới học tập Sơn Ca. Hôm nay mình cùng khám phá thật nhiều điều thú vị nhé!';
+  'Xin chào bé yêu! Cô rất vui khi được gặp con. Hôm nay, cô và bé sẽ cùng bạn Sơn Ca khám phá thật nhiều điều kỳ diệu nhé!';
 
 export const SONCA_RELAX_SPEECH =
-  'Bé đã học rất chăm chỉ rồi. Mình cùng nghỉ mắt một chút, uống một ngụm nước rồi chơi tiếp nhé!';
+  'Bé đã khám phá được rất nhiều điều thú vị rồi. Bây giờ, chúng mình cùng nghỉ ngơi và vận động một chút nhé!';
 
 export const SONCA_STEM_INTRO_PHRASES = [
-  'Ôi, điều gì sẽ xảy ra khi mình thử nghiệm nhỉ? Bé hãy cùng quan sát thật kỹ nhé!',
-  'Thật thú vị! Bé thử đoán xem chuyện gì sẽ xảy ra tiếp theo nào!',
+  'Ồ! Điều gì sắp xảy ra nhỉ? Bé hãy thử đoán cùng cô nào!',
+  'Thật thú vị! Bé hãy quan sát thật kỹ và thử đoán xem chuyện gì sẽ xảy ra tiếp theo nhé!',
 ];
 
 // Gentle, warm, non-punitive retry phrases (used when child explores another option)
 export const SUPPORT_PHRASES = [
-  'Không sao đâu bé ơi, mình cùng thử lại một lần nữa nhé!',
+  'Không sao đâu con! Mình cùng thử thêm một lần nữa nhé. Cô tin con sẽ làm được!',
   'Bé thử quan sát kỹ thêm một chút nhé!',
-  'Gần đúng rồi, bé thử chọn lại xem nào!',
+  'Gần đúng rồi con ơi, mình cùng chọn lại xem nào!',
   'Chúng mình cùng khám phá lại thật vui nhé!',
 ];
 
@@ -1003,10 +1868,40 @@ export const ENCOURAGEMENT_PHRASES = SUPPORT_PHRASES;
 
 // Warm, joyful celebration phrases on completion
 export const CELEBRATION_PHRASES = [
-  'Tuyệt vời quá! Bé làm đúng rồi!',
+  'Tuyệt vời! Con đã làm rất tốt. Cô rất vui vì sự cố gắng của con!',
+  'Ôi, tuyệt vời! Con đã tìm được câu trả lời rồi!',
   'Bé giỏi lắm, mình cùng khám phá tiếp nhé!',
   'Hoan hô bé đã hoàn thành hoạt động này!',
-  'Cảm ơn bé đã cố gắng thật nhiều nhé!',
+];
+
+// Curated Core Preschool Audio Bank (frequently used greetings, encouragement, 29 Vietnamese letters, numbers 0-10, colors, shapes)
+export const CORE_PRESCHOOL_VOICE_BANK: VoiceBatchItem[] = [
+  { text: SONCA_GREETING_SPEECH, lang: 'vi-VN', tone: 'greeting' },
+  { text: SONCA_RELAX_SPEECH, lang: 'vi-VN', tone: 'relax' },
+  ...CELEBRATION_PHRASES.map((text) => ({ text, lang: 'vi-VN' as const, tone: 'encouragement' as const })),
+  ...SUPPORT_PHRASES.map((text) => ({ text, lang: 'vi-VN' as const, tone: 'support' as const })),
+  ...['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((n) => ({
+    text: n,
+    lang: 'vi-VN' as const,
+    tone: 'literacy' as const,
+  })),
+  ...[
+    'A', 'Ă', 'Â', 'B', 'C', 'D', 'Đ', 'E', 'Ê', 'G', 'H', 'I', 'K', 'L',
+    'M', 'N', 'O', 'Ô', 'Ơ', 'P', 'Q', 'R', 'S', 'T', 'U', 'Ư', 'V', 'X', 'Y',
+  ].map((letter) => ({
+    text: `Chữ ${letter}`,
+    lang: 'vi-VN' as const,
+    tone: 'literacy' as const,
+  })),
+  ...[
+    'Màu đỏ', 'Màu vàng', 'Màu xanh dương', 'Màu xanh lá', 'Màu cam', 'Màu tím',
+    'Hình tròn', 'Hình vuông', 'Hình tam giác', 'Hình chữ nhật',
+  ].map((word) => ({
+    text: word,
+    lang: 'vi-VN' as const,
+    tone: 'literacy' as const,
+  })),
+  { text: 'Hello! Welcome to Son Ca Smart Kids!', lang: 'en-US', tone: 'greeting' },
 ];
 
 export function pickRandom<T>(arr: T[]): T {

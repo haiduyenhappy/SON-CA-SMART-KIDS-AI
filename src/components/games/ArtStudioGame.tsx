@@ -1,7 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Eraser, RotateCcw, Save, Undo2 } from 'lucide-react';
 import type { ArtStudioPayload, InclusiveSettings } from '../../types/app';
-import { playCorrectChime, playInstrumentSound, playTapSound } from '../../utils/audio';
+import {
+  playCorrectChime,
+  playInstrumentSound,
+  playTapSound,
+  speakText,
+} from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 interface ArtStudioGameProps {
   payload: ArtStudioPayload;
@@ -553,6 +559,28 @@ export const ArtStudioGame: React.FC<ArtStudioGameProps> = ({
             <RotateCcw className="w-3.5 h-3.5" />
             Làm mới
           </button>
+          <VoiceSpeakerButton
+            sourceId="art-studio-guide"
+            onClick={() =>
+              speakText(
+                payload.artMode === 'stroke_trace'
+                  ? `Bé hãy chọn màu sắc yêu thích rồi tô nhẹ theo đường nét đứt trong hoạt động ${activityTitle} nhé!`
+                  : `Bé hãy chọn màu sắc và hình dán yêu thích để vẽ bức tranh thật đẹp trong hoạt động ${activityTitle} nhé!`,
+                {
+                  enabled: inclusive.soundEnabled,
+                  rate: inclusive.speechRate,
+                  volume: inclusive.voiceVolume,
+                  tone: 'instruction',
+                  sourceId: 'art-studio-guide',
+                  userTriggered: true,
+                }
+              )
+            }
+            label="Nghe hướng dẫn"
+            size="sm"
+            variant="soft"
+            reduceMotion={inclusive.reduceMotion}
+          />
         </div>
       </div>
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, CheckCircle2, FlaskConical, Sparkles, Volume2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, FlaskConical, Sparkles } from 'lucide-react';
 import type { InclusiveSettings, StemLabPayload } from '../../types/app';
 import {
   playExperimentActionSound,
@@ -7,6 +7,7 @@ import {
   playTapSound,
   speakText,
 } from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 interface StemLabGameProps {
   payload: StemLabPayload;
@@ -250,22 +251,24 @@ export const StemLabGame: React.FC<StemLabGameProps> = ({
           <p className="text-base sm:text-lg font-semibold text-[#334155] max-w-xl mx-auto leading-relaxed">
             {payload.observePrompt}
           </p>
-          <div>
-            <button
-              type="button"
+          <div className="flex justify-center">
+            <VoiceSpeakerButton
+              sourceId="stem-observe"
               onClick={() =>
                 speakText(payload.observePrompt, {
                   enabled: inclusive.soundEnabled,
                   rate: inclusive.speechRate,
                   volume: inclusive.voiceVolume,
                   tone: 'stem',
+                  sourceId: 'stem-observe',
+                  userTriggered: true,
                 })
               }
-              className="toy-btn-soft inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-[#0369A1] cursor-pointer"
-            >
-              <Volume2 className="w-4 h-4 text-[#0284C7]" />
-              Nghe lời hướng dẫn
-            </button>
+              label="Nghe lời hướng dẫn"
+              size="sm"
+              variant="soft"
+              reduceMotion={inclusive.reduceMotion}
+            />
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             {payload.experimentItems.map((it) => (
@@ -294,21 +297,25 @@ export const StemLabGame: React.FC<StemLabGameProps> = ({
         <div className="bg-white border-2 border-[#BAE6FD] rounded-3xl p-6 text-center space-y-5">
           <h3 className="text-2xl font-display font-bold text-[#1E293B]">Bước 2: Bé cùng Dự đoán</h3>
           <p className="text-lg font-bold text-[#0369A1]">{payload.predictQuestion}</p>
-          <button
-            type="button"
-            onClick={() =>
-              speakText(payload.predictQuestion, {
-                enabled: inclusive.soundEnabled,
-                rate: inclusive.speechRate,
-                volume: inclusive.voiceVolume,
-                tone: 'stem',
-              })
-            }
-            className="toy-btn-soft inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-[#0369A1] cursor-pointer"
-          >
-            <Volume2 className="w-4 h-4 text-[#0284C7]" />
-            Nghe câu hỏi dự đoán
-          </button>
+          <div className="flex justify-center">
+            <VoiceSpeakerButton
+              sourceId="stem-predict"
+              onClick={() =>
+                speakText(payload.predictQuestion, {
+                  enabled: inclusive.soundEnabled,
+                  rate: inclusive.speechRate,
+                  volume: inclusive.voiceVolume,
+                  tone: 'stem',
+                  sourceId: 'stem-predict',
+                  userTriggered: true,
+                })
+              }
+              label="Nghe câu hỏi dự đoán"
+              size="sm"
+              variant="soft"
+              reduceMotion={inclusive.reduceMotion}
+            />
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl mx-auto">
             {payload.predictOptions.map((opt) => {
@@ -421,22 +428,24 @@ export const StemLabGame: React.FC<StemLabGameProps> = ({
           <p className="text-lg font-semibold text-[#334155] max-w-xl mx-auto">
             {payload.sharePrompt}
           </p>
-          <div>
-            <button
-              type="button"
+          <div className="flex justify-center">
+            <VoiceSpeakerButton
+              sourceId="stem-share"
               onClick={() =>
                 speakText(payload.sharePrompt, {
                   enabled: inclusive.soundEnabled,
                   rate: inclusive.speechRate,
                   volume: inclusive.voiceVolume,
                   tone: 'stem',
+                  sourceId: 'stem-share',
+                  userTriggered: true,
                 })
               }
-              className="toy-btn-soft inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-[#6B21A8] cursor-pointer"
-            >
-              <Volume2 className="w-4 h-4 text-[#9333EA]" />
-              Nghe câu hỏi chia sẻ
-            </button>
+              label="Nghe câu hỏi chia sẻ"
+              size="sm"
+              variant="purple"
+              reduceMotion={inclusive.reduceMotion}
+            />
           </div>
           <p className="text-sm text-[#6B21A8] font-semibold">
             Bé hãy nói to phát hiện của mình cho Sơn Ca, cô giáo hoặc ba mẹ nghe nhé!
@@ -462,7 +471,26 @@ export const StemLabGame: React.FC<StemLabGameProps> = ({
             <Sparkles className="w-5 h-5" />
             <span>Bước 5: Vận dụng vào đời sống & Thí nghiệm thực tế cùng người lớn</span>
           </div>
-          <p className="text-base sm:text-lg font-bold text-[#1E293B]">{payload.applyPrompt}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-base sm:text-lg font-bold text-[#1E293B]">{payload.applyPrompt}</p>
+            <VoiceSpeakerButton
+              sourceId="stem-apply"
+              onClick={() =>
+                speakText(`${payload.applyPrompt}. ${payload.homeExperiment}`, {
+                  enabled: inclusive.soundEnabled,
+                  rate: inclusive.speechRate,
+                  volume: inclusive.voiceVolume,
+                  tone: 'stem',
+                  sourceId: 'stem-apply',
+                  userTriggered: true,
+                })
+              }
+              label="Nghe gợi ý thực hành"
+              size="sm"
+              variant="emerald"
+              reduceMotion={inclusive.reduceMotion}
+            />
+          </div>
           <div className="bg-white rounded-2xl p-4 border border-[#BEF264]">
             <p className="text-xs font-bold text-[#4D7C0F] mb-1">
               Gợi ý thí nghiệm an toàn ngoài màn hình (cùng cô hoặc ba mẹ):

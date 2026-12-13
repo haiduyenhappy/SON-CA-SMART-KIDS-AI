@@ -371,13 +371,20 @@ function AppContent() {
   }, []);
 
   const handleSpeak = useCallback(
-    (text: string, tone: SpeechTone = 'instruction', customAudioDataUrl?: string) => {
+    (
+      text: string,
+      tone: SpeechTone = 'instruction',
+      customAudioDataUrl?: string,
+      sourceId?: string
+    ) => {
       speakText(text, {
         enabled: state.inclusive.soundEnabled,
         rate: state.inclusive.speechRate,
         volume: state.inclusive.voiceVolume,
         tone,
         customAudioDataUrl,
+        sourceId: sourceId ?? 'sonca-voice',
+        userTriggered: true,
       });
     },
     [state.inclusive.soundEnabled, state.inclusive.speechRate, state.inclusive.voiceVolume]
@@ -1199,6 +1206,12 @@ function AppContent() {
               setState((prev) => ({
                 ...prev,
                 teacherSettings: { ...prev.teacherSettings, ...patch },
+              }))
+            }
+            onUpdateInclusive={(patch) =>
+              setState((prev) => ({
+                ...prev,
+                inclusive: { ...prev.inclusive, ...patch },
               }))
             }
             onUpdateBrand={handleUpdateBrand}

@@ -5,7 +5,9 @@ import {
   playGentleTryAgain,
   playPatternCompleteSound,
   playRobotStepSound,
+  speakText,
 } from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 interface MazeGameProps {
   payload: MazePathPayload;
@@ -59,9 +61,31 @@ export const MazeGame: React.FC<MazeGameProps> = ({
 
   return (
     <div className="space-y-5">
-      <p className="text-center text-sm sm:text-base font-bold text-[#475569]">
-        Chạm vào ô đường sáng bên cạnh bạn nhỏ hoặc bấm nút mũi tên để tìm đường về đích nhé!
-      </p>
+      <div className="flex flex-col items-center gap-2 text-center">
+        <p className="text-sm sm:text-base font-bold text-[#475569]">
+          Chạm vào ô đường sáng bên cạnh bạn nhỏ hoặc bấm nút mũi tên để tìm đường về đích nhé!
+        </p>
+        <VoiceSpeakerButton
+          sourceId="maze-guide"
+          onClick={() =>
+            speakText(
+              'Bé chạm vào ô đường sáng bên cạnh bạn nhỏ hoặc bấm các nút mũi tên để tìm đường về đích nhé!',
+              {
+                enabled: inclusive.soundEnabled,
+                rate: inclusive.speechRate,
+                volume: inclusive.voiceVolume,
+                tone: 'instruction',
+                sourceId: 'maze-guide',
+                userTriggered: true,
+              }
+            )
+          }
+          label="Nghe hướng dẫn"
+          size="sm"
+          variant="soft"
+          reduceMotion={inclusive.reduceMotion}
+        />
+      </div>
 
       <div className="bg-gradient-to-br from-[#F3E8FF] to-[#E0F2FE] border-2 border-[#D8B4FE] rounded-3xl p-4 sm:p-5 max-w-md mx-auto">
         <div

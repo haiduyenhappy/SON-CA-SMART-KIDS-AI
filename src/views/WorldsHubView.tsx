@@ -324,7 +324,7 @@ export const WorldsHubView: React.FC<WorldsHubViewProps> = ({
         message={`Chào ${activeChild.name}! Sơn Ca gợi ý mức "${DIFFICULTY_LABELS[recommendedLevel]}" cho bé hôm nay. Bé chọn một trong ${visibleWorlds.length} thế giới kỳ diệu dưới đây để bắt đầu nhé!`}
         onSpeak={() =>
           onSpeakText(
-            `Chào ${activeChild.name}! Bé hãy chọn một thế giới học tập yêu thích để cùng Sơn Ca khám phá nhé!`
+            'Chào bé yêu! Bé hãy chọn một thế giới học tập yêu thích để cùng Sơn Ca khám phá nhé!'
           )
         }
         size="md"

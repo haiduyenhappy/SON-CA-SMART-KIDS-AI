@@ -30,6 +30,7 @@ import {
   Star,
   Trash2,
   Users,
+  Volume2,
   Wand2,
   WifiOff,
   X,
@@ -44,6 +45,7 @@ import type {
   DevDomain,
   DifficultyLevel,
   FamilyMessageCategory,
+  InclusiveSettings,
   PairingCodeRecord,
   TeacherObservation,
   WorldId,
@@ -62,6 +64,7 @@ import { TeacherAiStudio } from '../components/teacher/TeacherAiStudio';
 import { TeacherCurriculumMap } from '../components/teacher/TeacherCurriculumMap';
 import { DiscoveryCertificateStudio } from '../components/teacher/DiscoveryCertificateStudio';
 import { TeacherBrandManager } from '../components/teacher/TeacherBrandManager';
+import { TeacherVoiceCheckPanel } from '../components/teacher/TeacherVoiceCheckPanel';
 import { TeacherAssignmentComposer } from '../components/teacher/TeacherAssignmentComposer';
 import {
   ChildJourneyDetailPanel,
@@ -127,6 +130,7 @@ interface TeacherCornerViewProps {
   onDeleteCustomActivity: (id: string) => void;
   onToggleFavorite: (activityId: string) => void;
   onUpdateTeacherSettings: (patch: Partial<AppState['teacherSettings']>) => void;
+  onUpdateInclusive: (patch: Partial<InclusiveSettings>) => void;
   onUpdateBrand: (patch: Partial<BrandProfile>) => void;
   onResetBrand: () => void;
   onClearSampleData: () => void;
@@ -162,6 +166,7 @@ export const TeacherCornerView: React.FC<TeacherCornerViewProps> = ({
   onDeleteCustomActivity,
   onToggleFavorite,
   onUpdateTeacherSettings,
+  onUpdateInclusive,
   onUpdateBrand,
   onResetBrand,
   onClearSampleData,
@@ -198,7 +203,7 @@ export const TeacherCornerView: React.FC<TeacherCornerViewProps> = ({
   const [presWorld, setPresWorld] = useState<WorldId | 'all'>('all');
 
   // Module 12: Dossier sub-tab
-  const [dossierTab, setDossierTab] = useState<'evidence' | 'certificates' | 'curriculum' | 'brand'>('evidence');
+  const [dossierTab, setDossierTab] = useState<'evidence' | 'certificates' | 'curriculum' | 'brand' | 'voice'>('evidence');
 
   const activeChildren = useMemo(
     () => state.children.filter((c) => !c.archived),
@@ -450,6 +455,22 @@ export const TeacherCornerView: React.FC<TeacherCornerViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSection('dossier');
+                setDossierTab('voice');
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+                section === 'dossier' && dossierTab === 'voice'
+                  ? 'bg-[#328A80] text-white'
+                  : 'bg-[#FFF3E3] hover:bg-[#FFE6C7] text-[#9A5B14]'
+              }`}
+              title="Mở góc kiểm tra lời cô – SON CA VOICE 2.0"
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Kiểm tra lời cô</span>
+            </button>
             {onOpenAudioSettings && (
               <button
                 type="button"
@@ -1299,6 +1320,7 @@ export const TeacherCornerView: React.FC<TeacherCornerViewProps> = ({
                     { id: 'evidence', label: 'Hồ sơ hành trình giáo dục', icon: FileCheck2 },
                     { id: 'certificates', label: 'Phiếu ghi nhận hành trình (6 mẫu)', icon: Award },
                     { id: 'curriculum', label: 'Bản đồ kiến thức 3–6 tuổi', icon: LayoutGrid },
+                    { id: 'voice', label: 'Kiểm tra lời cô', icon: Volume2 },
                     { id: 'brand', label: 'Thương hiệu & Cài đặt lớp', icon: Sparkles },
                   ] as const
                 ).map((t) => {
@@ -1414,6 +1436,15 @@ export const TeacherCornerView: React.FC<TeacherCornerViewProps> = ({
                     onResetBrand={onResetBrand}
                   />
                 </div>
+              )}
+
+              {dossierTab === 'voice' && (
+                <TeacherVoiceCheckPanel
+                  brand={state.brand}
+                  allActivities={allActivities}
+                  inclusive={state.inclusive}
+                  onUpdateInclusive={onUpdateInclusive}
+                />
               )}
             </div>
           )}

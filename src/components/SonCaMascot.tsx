@@ -1,7 +1,12 @@
 import React, { useEffect, useId, useState } from 'react';
-import { Volume2 } from 'lucide-react';
+import { Loader2, RotateCcw, Volume2 } from 'lucide-react';
 import type { SonCaMood, ThoBongMood } from '../types/app';
-import { subscribeSpeechState, type SpeechTone } from '../utils/audio';
+import {
+  subscribeSpeechState,
+  subscribeVoicePlayback,
+  type SpeechTone,
+  type VoicePlaybackState,
+} from '../utils/audio';
 
 export interface SonCaMascotProps {
   mood?: ThoBongMood;
@@ -144,10 +149,19 @@ export const SonCaMascot: React.FC<SonCaMascotProps> = ({
 }) => {
   const uid = useId().replace(/:/g, '');
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [playback, setPlayback] = useState<VoicePlaybackState>({
+    activeSourceId: null,
+    phase: 'idle',
+  });
   const [showAllMoods, setShowAllMoods] = useState(false);
 
   useEffect(() => {
-    return subscribeSpeechState(setIsSpeaking);
+    const unsubSpeech = subscribeSpeechState(setIsSpeaking);
+    const unsubPlayback = subscribeVoicePlayback(setPlayback);
+    return () => {
+      unsubSpeech();
+      unsubPlayback();
+    };
   }, []);
 
   const activeMood = normalizeMood(mood);
@@ -595,13 +609,31 @@ export const SonCaMascot: React.FC<SonCaMascotProps> = ({
               <button
                 type="button"
                 onClick={onSpeak}
-                className={`toy-btn-soft inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl whitespace-nowrap shrink-0 cursor-pointer ${
-                  isSpeaking ? 'text-[#256F67] ring-2 ring-[#328A80]/50' : 'text-[#256F67]'
+                className={`toy-btn-soft inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                  playback.phase === 'error'
+                    ? 'bg-[#FFFBEB] text-[#B45309] ring-2 ring-[#FCD34D]'
+                    : playback.phase === 'preparing'
+                    ? 'text-[#0369A1] ring-2 ring-[#BAE6FD]'
+                    : isSpeaking
+                    ? 'text-[#256F67] ring-2 ring-[#328A80]/50'
+                    : 'text-[#256F67]'
                 }`}
                 aria-label="Nghe lại lời Chim Sơn Ca"
               >
-                <Volume2 className="w-3.5 h-3.5 text-[#328A80]" />
-                {isSpeaking ? 'Đang đọc...' : 'Nghe lại'}
+                {playback.phase === 'preparing' ? (
+                  <Loader2 className={`w-3.5 h-3.5 text-[#0284C7] ${reduceMotion ? '' : 'animate-spin'}`} />
+                ) : playback.phase === 'error' ? (
+                  <RotateCcw className="w-3.5 h-3.5 text-[#B45309]" />
+                ) : (
+                  <Volume2 className={`w-3.5 h-3.5 text-[#328A80] ${isSpeaking && !reduceMotion ? 'animate-pulse' : ''}`} />
+                )}
+                {playback.phase === 'preparing'
+                  ? 'Cô chuẩn bị lời đọc nhé!'
+                  : isSpeaking
+                  ? 'Cô đang đọc...'
+                  : playback.phase === 'error'
+                  ? 'Chạm nghe lại nhé'
+                  : 'Nghe lại'}
               </button>
             )}
           </div>
@@ -609,6 +641,11 @@ export const SonCaMascot: React.FC<SonCaMascotProps> = ({
           {message && (
             <p className="text-sm sm:text-base font-bold text-[#1E293B] leading-relaxed">
               {message}
+            </p>
+          )}
+          {playback.phase === 'error' && playback.message && onSpeak && (
+            <p className="mt-1 text-xs font-bold text-[#B45309]">
+              {playback.message}
             </p>
           )}
 

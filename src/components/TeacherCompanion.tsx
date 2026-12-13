@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
-import { Volume2 } from 'lucide-react';
 import type { BrandProfile } from '../types/app';
+import { VoiceSpeakerButton } from './VoiceSpeakerButton';
 
 interface TeacherCompanionProps {
   brand: BrandProfile;
@@ -121,14 +121,14 @@ export const TeacherCompanion: React.FC<TeacherCompanionProps> = ({
             )}
           </div>
           {onSpeak && (
-            <button
-              type="button"
+            <VoiceSpeakerButton
+              sourceId="teacher-companion-note"
               onClick={onSpeak}
-              className="toy-btn-soft inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl text-[#256F67] whitespace-nowrap cursor-pointer"
-            >
-              <Volume2 className="w-3.5 h-3.5 text-[#328A80]" />
-              Nghe lời nhắn
-            </button>
+              label="Nghe lời nhắn"
+              size="sm"
+              variant="soft"
+              showFeedbackBanner={false}
+            />
           )}
         </div>
         {message && (

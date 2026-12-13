@@ -35,6 +35,7 @@ import { SonCaLogo } from '../components/SonCaLogo';
 import { SonCaMascot } from '../components/SonCaMascot';
 import { WorldIllustration3D } from '../components/WorldIllustration3D';
 import { BrandFooter } from '../components/BrandFooter';
+import { VoiceSpeakerButton } from '../components/VoiceSpeakerButton';
 import { WorldsHubView } from './WorldsHubView';
 import { GrowthGardenView } from './GrowthGardenView';
 
@@ -58,7 +59,12 @@ interface ChildSpaceViewProps {
     assignment?: AssignedActivity
   ) => void;
   onDeleteArtwork: (id: string) => void;
-  onSpeakText: (text: string, tone?: SpeechTone, customAudioUrl?: string) => void;
+  onSpeakText: (
+    text: string,
+    tone?: SpeechTone,
+    customAudioUrl?: string,
+    sourceId?: string
+  ) => void;
   onOpenAbout: () => void;
   onExitSpace: () => void;
 }
@@ -308,7 +314,9 @@ export const ChildSpaceView: React.FC<ChildSpaceViewProps> = ({
                   avatarOnly
                   reduceMotion={inclusive.reduceMotion}
                   customMascotDataUrl={brand.customMascotDataUrl}
-                  onSpeak={() => onSpeakText(spokenGreetingText, 'greeting')}
+                  onSpeak={() =>
+                    onSpeakText(spokenGreetingText, 'greeting', undefined, 'child-space-greeting')
+                  }
                 />
               </div>
 
@@ -324,14 +332,17 @@ export const ChildSpaceView: React.FC<ChildSpaceViewProps> = ({
                 </h1>
 
                 <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => onSpeakText(spokenGreetingText, 'greeting')}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] font-display font-bold text-sm cursor-pointer"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                    Nghe bạn Sơn Ca
-                  </button>
+                  <VoiceSpeakerButton
+                    sourceId="child-space-greeting"
+                    onClick={() =>
+                      onSpeakText(spokenGreetingText, 'greeting', undefined, 'child-space-greeting')
+                    }
+                    label="Nghe bạn Sơn Ca"
+                    size="md"
+                    variant="sky"
+                    reduceMotion={inclusive.reduceMotion}
+                    className="!rounded-2xl font-display"
+                  />
 
                   {latestInProgress && (
                     <button
@@ -686,19 +697,28 @@ export const ChildSpaceView: React.FC<ChildSpaceViewProps> = ({
                                   <h3 className="font-display font-bold text-lg text-[#1E293B]">
                                     {asg.activityTitle}
                                   </h3>
-                                  {asg.teacherNote && (
+                                  {asg.teacherNote?.trim() && (
                                     <div className="bg-[#FFFDF5] rounded-2xl border border-[#FDE68A] p-3 flex items-start justify-between gap-2">
                                       <p className="text-xs font-semibold text-[#475569]">
                                         Lời cô: “{asg.teacherNote}”
                                       </p>
-                                      <button
-                                        type="button"
-                                        onClick={() => onSpeakText(asg.teacherNote, 'instruction')}
-                                        className="p-1.5 rounded-xl bg-[#FEF3C7] text-[#B45309] shrink-0 cursor-pointer"
-                                        aria-label="Nghe lời cô hướng dẫn"
-                                      >
-                                        <Volume2 className="w-3.5 h-3.5" />
-                                      </button>
+                                      <VoiceSpeakerButton
+                                        sourceId={`asg-note-${asg.id}`}
+                                        onClick={() =>
+                                          onSpeakText(
+                                            asg.teacherNote.trim() || asg.activityTitle,
+                                            'instruction',
+                                            undefined,
+                                            `asg-note-${asg.id}`
+                                          )
+                                        }
+                                        size="icon"
+                                        variant="warm"
+                                        reduceMotion={inclusive.reduceMotion}
+                                        ariaLabel="Nghe lời cô hướng dẫn"
+                                        showFeedbackBanner={false}
+                                        className="!w-8 !h-8 !rounded-xl shrink-0"
+                                      />
                                     </div>
                                   )}
                                 </div>

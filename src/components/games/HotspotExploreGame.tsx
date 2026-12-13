@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Volume2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import type { HotspotExplorePayload, HotspotPoint, InclusiveSettings } from '../../types/app';
 import {
   ENCOURAGEMENT_PHRASES,
@@ -9,6 +9,7 @@ import {
   playTapSound,
   speakText,
 } from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 interface HotspotExploreGameProps {
   payload: HotspotExplorePayload;
@@ -43,6 +44,8 @@ export const HotspotExploreGame: React.FC<HotspotExploreGameProps> = ({
       rate: inclusive.speechRate,
       volume: inclusive.voiceVolume,
       tone: 'stem',
+      sourceId: `hotspot-point-${pt.id}`,
+      userTriggered: true,
     });
   };
 
@@ -102,21 +105,23 @@ export const HotspotExploreGame: React.FC<HotspotExploreGameProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
+          <VoiceSpeakerButton
+            sourceId={`hotspot-point-${activePoint.id}`}
             onClick={() =>
               speakText(`${activePoint.title}. ${activePoint.fact}`, {
                 enabled: inclusive.soundEnabled,
                 rate: inclusive.speechRate,
                 volume: inclusive.voiceVolume,
                 tone: 'stem',
+                sourceId: `hotspot-point-${activePoint.id}`,
+                userTriggered: true,
               })
             }
-            className="w-10 h-10 rounded-full bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center shrink-0 cursor-pointer"
-            aria-label="Nghe lại thông tin"
-          >
-            <Volume2 className="w-5 h-5" />
-          </button>
+            size="icon"
+            variant="sky"
+            reduceMotion={inclusive.reduceMotion}
+            ariaLabel="Nghe lại thông tin"
+          />
         </div>
       )}
 
@@ -143,21 +148,25 @@ export const HotspotExploreGame: React.FC<HotspotExploreGameProps> = ({
           <p className="font-display font-bold text-lg sm:text-xl text-[#1E293B]">
             {payload.checkQuestion}
           </p>
-          <button
-            type="button"
-            onClick={() =>
-              speakText(payload.checkQuestion, {
-                enabled: inclusive.soundEnabled,
-                rate: inclusive.speechRate,
-                volume: inclusive.voiceVolume,
-                tone: 'question',
-              })
-            }
-            className="toy-btn-soft inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-[#0369A1] cursor-pointer"
-          >
-            <Volume2 className="w-4 h-4 text-[#0284C7]" />
-            Nghe câu hỏi
-          </button>
+          <div className="flex justify-center">
+            <VoiceSpeakerButton
+              sourceId="hotspot-check-question"
+              onClick={() =>
+                speakText(payload.checkQuestion, {
+                  enabled: inclusive.soundEnabled,
+                  rate: inclusive.speechRate,
+                  volume: inclusive.voiceVolume,
+                  tone: 'question',
+                  sourceId: 'hotspot-check-question',
+                  userTriggered: true,
+                })
+              }
+              label="Nghe câu hỏi"
+              size="sm"
+              variant="soft"
+              reduceMotion={inclusive.reduceMotion}
+            />
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto">
             {payload.checkOptions.map((opt) => {
               const isHint = hintActive && opt.isCorrect;

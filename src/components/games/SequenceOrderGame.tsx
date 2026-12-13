@@ -6,7 +6,9 @@ import {
   playGentleTryAgain,
   playPatternCompleteSound,
   playTapSound,
+  speakText,
 } from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 interface SequenceOrderGameProps {
   payload: SequenceOrderPayload;
@@ -74,6 +76,32 @@ export const SequenceOrderGame: React.FC<SequenceOrderGameProps> = ({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <p className="text-sm sm:text-base font-bold text-[#475569]">
+          Bé hãy chọn từng hình theo đúng thứ tự từ Bước 1 đến Bước {payload.steps.length} nhé!
+        </p>
+        <VoiceSpeakerButton
+          sourceId="sequence-order-guide"
+          onClick={() =>
+            speakText(
+              `Bé hãy chọn từng hình theo đúng thứ tự từ bước một đến bước ${payload.steps.length} nhé!`,
+              {
+                enabled: inclusive.soundEnabled,
+                rate: inclusive.speechRate,
+                volume: inclusive.voiceVolume,
+                tone: 'instruction',
+                sourceId: 'sequence-order-guide',
+                userTriggered: true,
+              }
+            )
+          }
+          label="Nghe hướng dẫn"
+          size="sm"
+          variant="soft"
+          reduceMotion={inclusive.reduceMotion}
+        />
+      </div>
+
       {/* Ordered Slots */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {payload.steps.map((_, idx) => {

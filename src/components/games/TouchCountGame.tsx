@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Minus, Plus, Volume2 } from 'lucide-react';
+import { CheckCircle2, Minus, Plus } from 'lucide-react';
 import type { InclusiveSettings, TouchCountPayload } from '../../types/app';
 import {
   playCountSound,
@@ -7,6 +7,7 @@ import {
   playPatternCompleteSound,
   speakText,
 } from '../../utils/audio';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 
 interface TouchCountGameProps {
   payload: TouchCountPayload;
@@ -104,21 +105,23 @@ export const TouchCountGame: React.FC<TouchCountGameProps> = ({
           <p className="text-xl sm:text-2xl font-display font-bold text-[#1E293B]">
             Mục tiêu: Có đúng <span className="font-literacy text-[#0284C7] text-3xl">{payload.targetCount}</span> {payload.itemName}
           </p>
-          <button
-            type="button"
+          <VoiceSpeakerButton
+            sourceId="touch-count-add-remove"
             onClick={() =>
               speakText(promptLine, {
                 enabled: inclusive.soundEnabled,
                 rate: inclusive.speechRate,
                 volume: inclusive.voiceVolume,
                 tone: 'question',
+                sourceId: 'touch-count-add-remove',
+                userTriggered: true,
               })
             }
-            className="toy-btn-soft inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-[#0369A1] cursor-pointer"
-          >
-            <Volume2 className="w-4 h-4 text-[#0284C7]" />
-            Nghe câu hỏi
-          </button>
+            label="Nghe câu hỏi"
+            size="sm"
+            variant="soft"
+            reduceMotion={inclusive.reduceMotion}
+          />
         </div>
 
         {/* Visual Tray */}
@@ -201,21 +204,23 @@ export const TouchCountGame: React.FC<TouchCountGameProps> = ({
             Chạm vào từng {payload.itemName} để {payload.actionVerb}:{' '}
             <span className="font-literacy text-[#0284C7]">{payload.targetCount}</span> {payload.itemName}
           </p>
-          <button
-            type="button"
+          <VoiceSpeakerButton
+            sourceId="touch-count-pick"
             onClick={() =>
               speakText(countPromptLine, {
                 enabled: inclusive.soundEnabled,
                 rate: inclusive.speechRate,
                 volume: inclusive.voiceVolume,
                 tone: 'question',
+                sourceId: 'touch-count-pick',
+                userTriggered: true,
               })
             }
-            className="toy-btn-soft inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#0369A1] cursor-pointer"
-          >
-            <Volume2 className="w-3.5 h-3.5 text-[#0284C7]" />
-            Nghe câu hỏi
-          </button>
+            label="Nghe câu hỏi"
+            size="sm"
+            variant="soft"
+            reduceMotion={inclusive.reduceMotion}
+          />
         </div>
         <div className="px-5 py-3 rounded-2xl bg-white border-2 border-[#BAE6FD] font-literacy text-2xl text-[#0369A1] tabular-nums whitespace-nowrap shrink-0">
           Đã đếm: {pickedIndices.length} / {payload.targetCount}

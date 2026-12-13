@@ -31,6 +31,7 @@ import {
 } from '../../utils/audio';
 import { SonCaMascot } from '../SonCaMascot';
 import { BrandFooter } from '../BrandFooter';
+import { VoiceSpeakerButton } from '../VoiceSpeakerButton';
 import { TapSelectGame } from './TapSelectGame';
 import { TouchCountGame } from './TouchCountGame';
 import { MatchPairsGame } from './MatchPairsGame';
@@ -156,12 +157,14 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
     ];
 
     if (activity.payload.kind !== 'storybook') {
-      speakText(activity.voiceInstruction, {
+      speakText(activity.voiceInstruction || activity.title, {
         enabled: inclusiveRef.current.soundEnabled,
         rate: inclusiveRef.current.speechRate,
         volume: inclusiveRef.current.voiceVolume,
         tone: getActivityIntroTone(activity),
         customAudioDataUrl: activity.customAudioDataUrl,
+        sourceId: 'activity-instruction',
+        userTriggered: false,
       });
     } else {
       stopSpeaking();
@@ -180,7 +183,8 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
 
   const handleSpeakInstruction = () => {
     setMood(completedReward ? 'chuc_mung' : getDefaultSonCaMood(activity));
-    speakText(mascotMessage, {
+    const spoken = (mascotMessage || activity.voiceInstruction || activity.title).trim();
+    speakText(spoken, {
       enabled: inclusive.soundEnabled,
       rate: inclusive.speechRate,
       volume: inclusive.voiceVolume,
@@ -190,7 +194,9 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
         ? 'hint'
         : getActivityIntroTone(activity),
       customAudioDataUrl:
-        mascotMessage === activity.voiceInstruction ? activity.customAudioDataUrl : undefined,
+        spoken === activity.voiceInstruction ? activity.customAudioDataUrl : undefined,
+      sourceId: 'activity-instruction',
+      userTriggered: true,
     });
   };
 
@@ -199,12 +205,15 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
     setHintsUsed((h) => h + 1);
     pushEvent('hint', 'Bé xem gợi ý dịu dàng từ bạn Sơn Ca');
     setMood('quan_sat');
-    setMascotMessage(activity.hintText);
-    speakText(activity.hintText, {
+    const hintSpeech = activity.hintText || activity.voiceInstruction;
+    setMascotMessage(hintSpeech);
+    speakText(hintSpeech, {
       enabled: inclusive.soundEnabled,
       rate: inclusive.speechRate,
       volume: inclusive.voiceVolume,
       tone: 'hint',
+      sourceId: 'activity-instruction',
+      userTriggered: true,
     });
   };
 
@@ -217,6 +226,8 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
       rate: inclusive.speechRate,
       volume: inclusive.voiceVolume,
       tone: 'support',
+      sourceId: 'activity-instruction',
+      userTriggered: false,
     });
   };
 
@@ -251,6 +262,8 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
       volume: inclusive.voiceVolume,
       tone: 'encouragement',
       customAudioDataUrl: brand.teacherEncouragementAudioUrl,
+      sourceId: 'activity-instruction',
+      userTriggered: false,
     });
   };
 
@@ -266,12 +279,14 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
     startedAtRef.current = Date.now();
     pushEvent('resume', 'Bé bấm thử lại hoạt động');
     if (activity.payload.kind !== 'storybook') {
-      speakText(activity.voiceInstruction, {
+      speakText(activity.voiceInstruction || activity.title, {
         enabled: inclusive.soundEnabled,
         rate: inclusive.speechRate,
         volume: inclusive.voiceVolume,
         tone: getActivityIntroTone(activity),
         customAudioDataUrl: activity.customAudioDataUrl,
+        sourceId: 'activity-instruction',
+        userTriggered: true,
       });
     }
   };
@@ -370,14 +385,19 @@ export const ActivityPlayer: React.FC<ActivityPlayerProps> = ({
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
+            <VoiceSpeakerButton
+              sourceId="activity-instruction"
               onClick={handleSpeakInstruction}
-              className="toy-btn-soft min-h-[46px] inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-sm cursor-pointer whitespace-nowrap"
-            >
-              <Volume2 className="w-4 h-4" />
-              Nghe lại
-            </button>
+              label="Nghe lại"
+              speakingLabel="Đang đọc..."
+              preparingLabel="Đang chuẩn bị..."
+              size="sm"
+              variant="sky"
+              reduceMotion={inclusive.reduceMotion}
+              showPauseWhileSpeaking
+              showFeedbackBanner={false}
+              className="min-h-[46px] !rounded-2xl font-display"
+            />
             <button
               type="button"
               onClick={handleRequestHint}
