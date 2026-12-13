@@ -1,0 +1,8 @@
+{
+  "name": "SMART KIDS AI – Bé Thông Thái",
+  "description": "Hệ sinh thái học tập tương tác dành cho trẻ mầm non 3–6 tuổi: Học bằng chơi – Khám phá bằng trải nghiệm – Tỏa sáng theo cách của bé.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

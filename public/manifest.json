@@ -1,0 +1,10 @@
+{
+  "name": "SON CA SMART KIDS AI – Thế giới học tập của bé",
+  "short_name": "Son Ca Kids",
+  "description": "Ươm mầm tri thức – Chắp cánh tương lai. Thế giới học tập dành cho trẻ mầm non.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFF5E1",
+  "theme_color": "#328A80",
+  "lang": "vi"
+}
